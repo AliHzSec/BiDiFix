@@ -19,6 +19,7 @@ function dedupeRoots(nodes: Set<Node>): Node[] {
  */
 export class MutationManager {
   private observer: MutationObserver | null = null;
+  private observed = new WeakSet<Node>();
   private readonly pending = new Set<Node>();
   private timer: ReturnType<typeof setTimeout> | null = null;
 
@@ -27,10 +28,18 @@ export class MutationManager {
     private readonly options: MutationManagerOptions,
   ) {}
 
+  /**
+   * Observe a target subtree. May be called for several targets (e.g. the
+   * document plus each open shadow root) — mutations in a shadow tree do not
+   * surface to a light-DOM observer, so each root is observed in its own right.
+   */
   observe(target: Node): void {
-    if (this.observer) return;
-    this.observer = new MutationObserver((records) => this.enqueue(records));
+    if (this.observed.has(target)) return;
+    if (!this.observer) {
+      this.observer = new MutationObserver((records) => this.enqueue(records));
+    }
     this.observer.observe(target, { childList: true, characterData: true, subtree: true });
+    this.observed.add(target);
   }
 
   private enqueue(records: MutationRecord[]): void {
@@ -67,6 +76,7 @@ export class MutationManager {
   disconnect(): void {
     this.observer?.disconnect();
     this.observer = null;
+    this.observed = new WeakSet<Node>();
     if (this.timer !== null) {
       clearTimeout(this.timer);
       this.timer = null;

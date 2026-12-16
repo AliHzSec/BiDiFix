@@ -37,6 +37,30 @@ describe("RestoreManager", () => {
     expect(div.hasAttribute("data-bidifix-applied")).toBe(false); // markers cleared
   });
 
+  it("detects a foreign override only after the site changes our dir", () => {
+    const div = document.createElement("div");
+    rm.apply(div, "rtl");
+    expect(rm.isForeignOverride(div)).toBe(false); // still our value
+
+    div.setAttribute("dir", "ltr"); // site took over
+    expect(rm.isForeignOverride(div)).toBe(true);
+
+    const untouched = document.createElement("div");
+    expect(rm.isForeignOverride(untouched)).toBe(false); // never applied
+  });
+
+  it("relinquish drops markers without touching the site's dir", () => {
+    const div = document.createElement("div");
+    rm.apply(div, "rtl");
+    div.setAttribute("dir", "ltr");
+
+    rm.relinquish(div);
+
+    expect(div.getAttribute("dir")).toBe("ltr");
+    expect(div.hasAttribute("data-bidifix-applied")).toBe(false);
+    expect(div.hasAttribute("data-bidifix-orig-dir")).toBe(false);
+  });
+
   it("restoreAll reverts every marked element under a root (inclusive)", () => {
     document.body.innerHTML = `<section><p>a</p><p>b</p></section>`;
     const section = document.body.firstElementChild as Element;

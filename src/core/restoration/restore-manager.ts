@@ -27,6 +27,25 @@ export class RestoreManager {
     element.setAttribute(ATTR_APPLIED, direction);
   }
 
+  /**
+   * True if we applied a direction to this element but the site has since
+   * changed `dir` to something else — i.e. the site has taken ownership and we
+   * must yield (spec §2.6).
+   */
+  isForeignOverride(element: Element): boolean {
+    const applied = element.getAttribute(ATTR_APPLIED);
+    return applied !== null && element.getAttribute("dir") !== applied;
+  }
+
+  /**
+   * Drop our markers without touching `dir`, leaving the site's value in place.
+   * Used when the site has overridden a direction we set.
+   */
+  relinquish(element: Element): void {
+    element.removeAttribute(ATTR_ORIGINAL_DIR);
+    element.removeAttribute(ATTR_APPLIED);
+  }
+
   /** Revert a single element if it still carries our markers. */
   restore(element: Element): boolean {
     const applied = element.getAttribute(ATTR_APPLIED);

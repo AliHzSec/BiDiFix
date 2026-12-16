@@ -49,6 +49,14 @@ export function scanElements(
     for (const child of Array.from(element.children)) {
       walk(child);
     }
+
+    // Descend into an open shadow root so elements inside web components are
+    // processed too. Closed shadow roots return null and are unreachable.
+    if (element.shadowRoot) {
+      for (const child of Array.from(element.shadowRoot.children)) {
+        walk(child);
+      }
+    }
   };
 
   walk(root);

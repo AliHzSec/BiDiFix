@@ -5,6 +5,7 @@ import {
   RestoreManager,
   buildElementReport,
   buildStats,
+  collectOpenShadowRoots,
 } from "../core";
 import { createPlatform } from "../platform/browser/browser-adapter";
 import { DEFAULT_SETTINGS, SETTINGS_KEY } from "../shared/constants";
@@ -75,12 +76,25 @@ function start(): void {
     (roots) => {
       if (!engine) return;
       for (const node of roots) {
-        if (node.nodeType === Node.ELEMENT_NODE) engine.processTree(node as Element);
+        if (node.nodeType === Node.ELEMENT_NODE) {
+          const element = node as Element;
+          engine.processTree(element);
+          observeShadowRoots(element); // web components may have appeared
+        }
       }
     },
     { debounceMs: settings.performance.debounceMs },
   );
   observer.observe(document.body ?? document.documentElement);
+  observeShadowRoots(document.documentElement);
+}
+
+/** Observe each open shadow root so dynamic web-component content is caught. */
+function observeShadowRoots(root: Element): void {
+  if (!observer) return;
+  for (const shadowRoot of collectOpenShadowRoots(root)) {
+    observer.observe(shadowRoot);
+  }
 }
 
 function stop(): void {
