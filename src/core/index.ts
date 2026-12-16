@@ -13,6 +13,11 @@ export {
   type DetectionResult,
 } from "./detection/direction-detector";
 export { getInheritedDirection } from "./detection/direction-context";
+export {
+  resolveContainerDirection,
+  CONTAINER_DIRECTION_THRESHOLD,
+  type ContainerResolution,
+} from "./detection/context-resolver";
 
 export { classifyElement, type ElementClass } from "./dom/element-classifier";
 export { scanElements, type ScanCandidate, type CandidateKind } from "./dom/dom-scanner";

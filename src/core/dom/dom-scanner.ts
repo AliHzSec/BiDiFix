@@ -1,6 +1,6 @@
 import { classifyElement } from "./element-classifier";
 
-export type CandidateKind = "block" | "code";
+export type CandidateKind = "block" | "code" | "list" | "table";
 
 export interface ScanCandidate {
   element: Element;
@@ -34,7 +34,15 @@ export function scanElements(
       return; // code is atomic — no nested candidates
     }
 
-    if (cls === "block") {
+    // Containers (list/table) and blocks are all recorded, then we keep
+    // descending so nested lists, cells, and blocks are found and resolved in
+    // their own right (pre-order ensures a container is handled before its
+    // items — the engine relies on this).
+    if (cls === "list") {
+      results.push({ element, kind: "list" });
+    } else if (cls === "table") {
+      results.push({ element, kind: "table" });
+    } else if (cls === "block") {
       results.push({ element, kind: "block" });
     }
 

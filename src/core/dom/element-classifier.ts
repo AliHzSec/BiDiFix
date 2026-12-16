@@ -7,9 +7,17 @@
 export type ElementClass =
   | "block" // a text container whose base direction we may set
   | "code" // code/pre — forced LTR, never direction-detected
+  | "list" // ul/ol — direction resolved from its items as a whole
+  | "table" // table — direction (column order) resolved from its cells
   | "editable" // inputs / contenteditable — protected, skipped for safety
   | "skip" // element (and subtree) we never touch
   | "inline"; // inline flow content handled as part of its block ancestor
+
+/** List containers whose direction is resolved from their items collectively. */
+const LIST_TAGS = new Set(["ul", "ol"]);
+
+/** Table containers whose column direction is resolved from their cells. */
+const TABLE_TAGS = new Set(["table"]);
 
 /** Elements (and their entire subtrees) we never process. */
 const SKIP_TAGS = new Set([
@@ -102,6 +110,8 @@ export function classifyElement(element: Element): ElementClass {
   if (SKIP_TAGS.has(tag)) return "skip";
   if (isEditable(element)) return "editable";
   if (CODE_TAGS.has(tag)) return "code";
+  if (LIST_TAGS.has(tag)) return "list";
+  if (TABLE_TAGS.has(tag)) return "table";
   if (BLOCK_TAGS.has(tag)) return "block";
   return "inline";
 }
