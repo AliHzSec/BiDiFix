@@ -1,0 +1,12 @@
+{
+  "manifest_version": 3,
+  "background": {
+    "scripts": ["background/background.js"]
+  },
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "bidifix@bidifix.dev",
+      "strict_min_version": "121.0"
+    }
+  }
+}

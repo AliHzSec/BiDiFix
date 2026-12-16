@@ -1,0 +1,28 @@
+/**
+ * Public surface of the browser-agnostic core. Nothing reachable from here may
+ * import a browser-extension API (`chrome.*` / `browser.*`) — only the DOM and
+ * standard language features (spec §2.1).
+ */
+
+export { classifyChar, isStrong, type CharCategory } from "./detection/unicode-ranges";
+export { countCharacters, type CharCounts } from "./detection/character-counter";
+export { analyzeDirection, type DirectionAnalysis } from "./detection/confidence";
+export {
+  detectDirection,
+  type DetectionOptions,
+  type DetectionResult,
+} from "./detection/direction-detector";
+export { getInheritedDirection } from "./detection/direction-context";
+
+export { classifyElement, type ElementClass } from "./dom/element-classifier";
+export { scanElements, type ScanCandidate, type CandidateKind } from "./dom/dom-scanner";
+export { collectOwnText } from "./dom/tree-analyzer";
+export { MutationManager, type MutationManagerOptions } from "./dom/mutation-manager";
+
+export { ProcessingEngine } from "./engine/processing-engine";
+export { type EngineConfig, type ProcessingContext } from "./engine/processing-context";
+
+export { EventLogger, type EventLoggerOptions } from "./diagnostics/event-logger";
+export { buildStats } from "./diagnostics/diagnostic-engine";
+
+export { RestoreManager } from "./restoration/restore-manager";

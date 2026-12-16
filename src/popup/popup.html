@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>BiDiFix</title>
+    <link rel="stylesheet" href="popup.css" />
+  </head>
+  <body>
+    <header class="header">
+      <div class="brand">
+        <span class="logo" aria-hidden="true">؏</span>
+        <div>
+          <h1 class="title">BiDiFix</h1>
+          <span class="version" id="version"></span>
+        </div>
+      </div>
+      <span class="status" id="status" data-state="idle" title="Status">
+        <span class="dot"></span>
+        <span class="status-label" id="status-label">Idle</span>
+      </span>
+    </header>
+
+    <section class="row">
+      <div class="row-main">
+        <span class="row-title">Extension</span>
+        <span class="row-sub">Enable BiDiFix globally</span>
+      </div>
+      <label class="switch">
+        <input type="checkbox" id="global-toggle" />
+        <span class="slider"></span>
+      </label>
+    </section>
+
+    <section class="card" id="site-card">
+      <div class="card-head">
+        <span class="card-label">Current site</span>
+        <span class="host" id="host">—</span>
+      </div>
+
+      <div class="row">
+        <div class="row-main">
+          <span class="row-title">Run on this site</span>
+        </div>
+        <label class="switch">
+          <input type="checkbox" id="host-toggle" />
+          <span class="slider"></span>
+        </label>
+      </div>
+
+      <div class="row">
+        <div class="row-main">
+          <span class="row-title">Direction</span>
+        </div>
+        <select id="direction" class="select">
+          <option value="auto">Auto</option>
+          <option value="rtl">Force RTL</option>
+          <option value="ltr">Force LTR</option>
+        </select>
+      </div>
+    </section>
+
+    <section class="stats" id="stats">
+      <div class="stat">
+        <span class="stat-value" id="stat-processed">0</span><span class="stat-key">Processed</span>
+      </div>
+      <div class="stat">
+        <span class="stat-value" id="stat-fixed">0</span><span class="stat-key">Fixed</span>
+      </div>
+      <div class="stat">
+        <span class="stat-value" id="stat-skipped">0</span><span class="stat-key">Skipped</span>
+      </div>
+      <div class="stat">
+        <span class="stat-value" id="stat-warnings">0</span><span class="stat-key">Warnings</span>
+      </div>
+    </section>
+
+    <p class="notice" id="notice" hidden></p>
+
+    <footer class="actions">
+      <button class="btn" id="reprocess" type="button">Reprocess</button>
+      <button class="btn btn-ghost" id="restore" type="button">Restore</button>
+    </footer>
+
+    <script src="popup.js"></script>
+  </body>
+</html>
