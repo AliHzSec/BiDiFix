@@ -33,6 +33,8 @@ export function mergeSettings(stored: Partial<Settings> | undefined): Settings {
   return {
     ...DEFAULT_SETTINGS,
     ...stored,
+    layout: { ...DEFAULT_SETTINGS.layout, ...stored.layout },
+    advanced: { ...DEFAULT_SETTINGS.advanced, ...stored.advanced },
     diagnostics: { ...DEFAULT_SETTINGS.diagnostics, ...stored.diagnostics },
     performance: { ...DEFAULT_SETTINGS.performance, ...stored.performance },
     siteRules: Array.isArray(stored.siteRules) ? stored.siteRules.map(normalizeSiteRule) : [],

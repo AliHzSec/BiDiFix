@@ -21,6 +21,15 @@ export const DEFAULT_SETTINGS: Settings = {
   minStrongChars: 1,
   siteRules: [],
   excludedSelectors: [],
+  layout: {
+    resolveLists: true,
+    resolveTables: true,
+  },
+  advanced: {
+    shadowDom: true,
+    iframes: true,
+    visualDebug: false,
+  },
   diagnostics: {
     enabled: true,
     maxEvents: 5000,

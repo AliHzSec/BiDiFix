@@ -56,6 +56,8 @@ function detectionOptions() {
 function start(): void {
   const site = resolveSiteConfig(settings, host);
   if (!site.enabled || !settings.autoRun) return;
+  // Skip same-origin child frames when iframe processing is disabled (spec §16).
+  if (!settings.advanced.iframes && window.top !== window.self) return;
 
   engine = new ProcessingEngine({
     config: {
@@ -66,10 +68,14 @@ function start(): void {
       maxElementsPerBatch: settings.performance.maxElementsPerBatch,
       excludedSelectors: settings.excludedSelectors,
       selectorRules: site.selectorRules,
+      resolveLists: settings.layout.resolveLists,
+      resolveTables: settings.layout.resolveTables,
+      includeShadowDom: settings.advanced.shadowDom,
     },
     logger,
     restore,
   });
+  setVisualDebug(settings.advanced.visualDebug);
 
   observer = new MutationManager(
     (roots) => {
@@ -159,9 +165,26 @@ function pump(deadline: IdleDeadline | null): void {
   if (activeSlices || scanQueue.length > 0) schedulePump(); // more work remains
 }
 
+/** Visual debug (spec §20): outline elements the extension has modified. */
+const DEBUG_STYLE_ID = "bidifix-visual-debug";
+
+function setVisualDebug(on: boolean): void {
+  const existing = document.getElementById(DEBUG_STYLE_ID);
+  if (!on) {
+    existing?.remove();
+    return;
+  }
+  if (existing) return;
+  const style = document.createElement("style");
+  style.id = DEBUG_STYLE_ID;
+  style.textContent =
+    "[data-bidifix-applied]{outline:1px dashed rgba(91,140,255,.8)!important;outline-offset:-1px;}";
+  (document.head ?? document.documentElement).appendChild(style);
+}
+
 /** Observe each open shadow root so dynamic web-component content is caught. */
 function observeShadowRoots(root: Element): void {
-  if (!observer) return;
+  if (!observer || !settings.advanced.shadowDom) return;
   for (const shadowRoot of collectOpenShadowRoots(root)) {
     observer.observe(shadowRoot);
   }
@@ -173,6 +196,7 @@ function stop(): void {
   engine = null;
   scanQueue.length = 0;
   activeSlices = null; // abandon any in-flight slices; a restart re-scans
+  setVisualDebug(false);
 }
 
 function restoreAll(): void {

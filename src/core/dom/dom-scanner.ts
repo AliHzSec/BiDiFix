@@ -23,10 +23,15 @@ export interface ScanCandidate {
  * so a consumer that stops early (e.g. after a time slice) never pays to scan
  * the rest of the tree, and no large intermediate array is allocated (spec §15).
  */
-export function* scanElements(
-  root: Element,
-  shouldSkip?: (element: Element) => boolean,
-): Generator<ScanCandidate> {
+export interface ScanOptions {
+  /** Prune a matching element and its subtree (e.g. user exclusions). */
+  shouldSkip?: ((element: Element) => boolean) | undefined;
+  /** Descend into open shadow roots (default true; spec §16). */
+  includeShadow?: boolean | undefined;
+}
+
+export function* scanElements(root: Element, options: ScanOptions = {}): Generator<ScanCandidate> {
+  const { shouldSkip, includeShadow = true } = options;
   function* walk(element: Element): Generator<ScanCandidate> {
     if (shouldSkip?.(element)) return; // prune excluded subtree
     const cls = classifyElement(element);
@@ -51,7 +56,7 @@ export function* scanElements(
 
     // Descend into an open shadow root so elements inside web components are
     // processed too. Closed shadow roots return null and are unreachable.
-    if (element.shadowRoot) {
+    if (includeShadow && element.shadowRoot) {
       for (const child of Array.from(element.shadowRoot.children)) {
         yield* walk(child);
       }

@@ -13,10 +13,12 @@
         <nav>
           <a href="#general">General</a>
           <a href="#detection">Detection</a>
+          <a href="#layout">Layout</a>
           <a href="#sites">Websites</a>
           <a href="#exclusions">Exclusions</a>
           <a href="#performance">Performance</a>
           <a href="#diagnostics">Diagnostics</a>
+          <a href="#advanced">Advanced</a>
           <a href="#about">About</a>
         </nav>
         <span class="saved" id="saved" hidden>Saved</span>
@@ -64,6 +66,22 @@
               <span class="hint">Skip elements with fewer strong letters than this.</span>
             </label>
             <input type="number" id="opt-minstrong" class="num" min="1" max="20" step="1" />
+          </div>
+        </section>
+
+        <section id="layout" class="card">
+          <h2>Layout</h2>
+          <p class="hint">
+            BiDiFix only ever sets text direction. Item order, table column order, and bullet/number
+            marker positions are always preserved and never modified.
+          </p>
+          <div class="field">
+            <label for="opt-resolve-lists">Resolve list direction from its items</label>
+            <input type="checkbox" id="opt-resolve-lists" />
+          </div>
+          <div class="field">
+            <label for="opt-resolve-tables">Resolve table column direction from its cells</label>
+            <input type="checkbox" id="opt-resolve-tables" />
           </div>
         </section>
 
@@ -132,6 +150,26 @@
           </div>
         </section>
 
+        <section id="advanced" class="card">
+          <h2>Advanced</h2>
+          <div class="field">
+            <label for="opt-shadow-dom">Process open Shadow DOM</label>
+            <input type="checkbox" id="opt-shadow-dom" />
+          </div>
+          <div class="field">
+            <label for="opt-iframes">Process same-origin iframes</label>
+            <input type="checkbox" id="opt-iframes" />
+          </div>
+          <div class="field">
+            <label for="opt-visual-debug">Visual debug (outline modified elements)</label>
+            <input type="checkbox" id="opt-visual-debug" />
+          </div>
+          <p class="hint">
+            Custom per-selector direction rules are configured per host in the Websites section.
+            Closed Shadow DOM and cross-origin iframes cannot be accessed by any extension.
+          </p>
+        </section>
+
         <section id="about" class="card">
           <h2>About</h2>
           <p>BiDiFix <span id="version"></span></p>
@@ -144,8 +182,17 @@
               rel="noopener"
               >GitHub repository</a
             >
+            ·
+            <a
+              id="changelog-link"
+              href="https://github.com/AliHzSec/BiDiFix/blob/master/CHANGELOG.md"
+              target="_blank"
+              rel="noopener"
+              >Changelog</a
+            >
             · License: MIT
           </p>
+          <p class="hint">Created by AliHzSec. Open source under the MIT license.</p>
         </section>
       </main>
     </div>

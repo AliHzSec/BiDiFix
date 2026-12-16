@@ -6,11 +6,15 @@ import { RestoreManager } from "../../src/core/restoration/restore-manager";
 import { DEFAULT_SETTINGS } from "../../src/shared/constants";
 import type { DirectionOverride, SelectorRule } from "../../src/shared/types";
 
-function makeEngine(
-  policy: DirectionOverride = "auto",
-  excludedSelectors: string[] = [],
-  selectorRules: SelectorRule[] = [],
-) {
+interface EngineOverrides {
+  excludedSelectors?: string[];
+  selectorRules?: SelectorRule[];
+  resolveLists?: boolean;
+  resolveTables?: boolean;
+  includeShadowDom?: boolean;
+}
+
+function makeEngine(policy: DirectionOverride = "auto", overrides: EngineOverrides = {}) {
   const logger = new EventLogger(DEFAULT_SETTINGS.diagnostics);
   const restore = new RestoreManager();
   const engine = new ProcessingEngine({
@@ -20,8 +24,11 @@ function makeEngine(
       overrideShare: 0.75,
       minStrongChars: 1,
       maxElementsPerBatch: 1000,
-      excludedSelectors,
-      selectorRules,
+      excludedSelectors: overrides.excludedSelectors ?? [],
+      selectorRules: overrides.selectorRules ?? [],
+      resolveLists: overrides.resolveLists ?? true,
+      resolveTables: overrides.resolveTables ?? true,
+      includeShadowDom: overrides.includeShadowDom ?? true,
     },
     logger,
     restore,
@@ -225,7 +232,7 @@ describe("ProcessingEngine", () => {
     document.body.innerHTML = `
       <p id="a">این پاراگراف باید اصلاح شود و متن کافی دارد</p>
       <div class="no-fix"><p id="b">این پاراگراف نباید اصلاح شود چون مستثنا است</p></div>`;
-    const { engine } = makeEngine("auto", [".no-fix", "::::invalid"]);
+    const { engine } = makeEngine("auto", { excludedSelectors: [".no-fix", "::::invalid"] });
     engine.processTree(document.body);
     expect(document.getElementById("a")!.getAttribute("dir")).toBe("rtl");
     expect(document.getElementById("b")!.hasAttribute("dir")).toBe(false);
@@ -296,7 +303,9 @@ describe("ProcessingEngine", () => {
   it("forces direction from a custom selector rule, overriding detection", () => {
     // English content that detection would leave LTR; the rule forces rtl.
     document.body.innerHTML = `<div class="article">Hello world this is english text here</div>`;
-    const { engine } = makeEngine("auto", [], [{ selector: ".article", direction: "rtl" }]);
+    const { engine } = makeEngine("auto", {
+      selectorRules: [{ selector: ".article", direction: "rtl" }],
+    });
     engine.processTree(document.body);
     const el = document.getElementById("article") ?? document.querySelector(".article")!;
     expect(el.getAttribute("dir")).toBe("rtl");
@@ -305,13 +314,30 @@ describe("ProcessingEngine", () => {
 
   it("ignores a custom selector rule on an excluded element", () => {
     document.body.innerHTML = `<div class="article">Hello world this is english text here</div>`;
-    const { engine } = makeEngine(
-      "auto",
-      [".article"],
-      [{ selector: ".article", direction: "rtl" }],
-    );
+    const { engine } = makeEngine("auto", {
+      excludedSelectors: [".article"],
+      selectorRules: [{ selector: ".article", direction: "rtl" }],
+    });
     engine.processTree(document.body);
     expect(document.querySelector(".article")!.hasAttribute("dir")).toBe(false);
+  });
+
+  it("treats list items as independent blocks when list resolution is off", () => {
+    document.body.innerHTML = `<ul><li id="x">این یک مورد فارسی طولانی است</li></ul>`;
+    const { engine } = makeEngine("auto", { resolveLists: false });
+    engine.processTree(document.body);
+    // The <li> is detected on its own rather than governed by the <ul>.
+    expect(document.getElementById("x")!.getAttribute("dir")).toBe("rtl");
+    expect(document.querySelector("ul")!.hasAttribute("dir")).toBe(false);
+  });
+
+  it("does not descend into shadow roots when shadow DOM is disabled", () => {
+    document.body.innerHTML = `<div id="host"></div>`;
+    const shadow = document.getElementById("host")!.attachShadow({ mode: "open" });
+    shadow.innerHTML = `<p id="sp">این متن فارسی داخل شدو دام طولانی است</p>`;
+    const { engine } = makeEngine("auto", { includeShadowDom: false });
+    engine.processTree(document.body);
+    expect(shadow.querySelector("p")!.hasAttribute("dir")).toBe(false);
   });
 
   it("produces summary stats", () => {
