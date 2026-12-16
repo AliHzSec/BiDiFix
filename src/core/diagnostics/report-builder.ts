@@ -24,6 +24,15 @@ function ancestryOf(element: Element): string[] {
   return chain;
 }
 
+/** Tag of the containing shadow host, or null if the element is in the light DOM. */
+function shadowHostOf(element: Element): string | null {
+  const root = element.getRootNode();
+  if (typeof ShadowRoot !== "undefined" && root instanceof ShadowRoot) {
+    return root.host.tagName.toLowerCase();
+  }
+  return null;
+}
+
 /**
  * Build the detailed, user-facing report for a single element (spec §21,
  * "Report this element"). Pure with respect to extension APIs — it only reads
@@ -34,6 +43,7 @@ export function buildElementReport(
   host: string,
   frameUrl: string,
   options: DetectionOptions,
+  topFrame = true,
 ): ElementReport {
   const ownText = collectOwnText(element);
   const detection = detectDirection(ownText, options);
@@ -72,5 +82,7 @@ export function buildElementReport(
         : null,
     originalDir: original === null || original === ORIGINAL_DIR_NONE ? null : original,
     processed: applied !== null,
+    topFrame,
+    shadowHost: shadowHostOf(element),
   };
 }

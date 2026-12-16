@@ -29,6 +29,23 @@ describe("buildElementReport", () => {
     expect(report.processed).toBe(true);
     expect(report.ancestry).toContain("body");
     expect(report.attributes.id).toBe("para");
+    expect(report.topFrame).toBe(true); // default
+    expect(report.shadowHost).toBeNull(); // light DOM
+  });
+
+  it("records shadow and frame context", () => {
+    document.body.innerHTML = `<div id="host"></div>`;
+    const shadow = document.getElementById("host")!.attachShadow({ mode: "open" });
+    shadow.innerHTML = `<p id="sp">متن فارسی داخل شدو دام و طولانی است</p>`;
+    const report = buildElementReport(
+      shadow.getElementById("sp")!,
+      "example.com",
+      "https://example.com/frame",
+      OPTS,
+      false, // inside an iframe
+    );
+    expect(report.topFrame).toBe(false);
+    expect(report.shadowHost).toBe("div");
   });
 
   it("reports an unprocessed element with no markers", () => {

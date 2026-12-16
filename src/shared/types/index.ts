@@ -83,6 +83,8 @@ export type ProcessingReason =
   | "insufficient-signal"
   | "no-strong-directional"
   | "unsupported-element"
+  | "unsupported-frame"
+  | "unsupported-shadow-root"
   | "protected-editable"
   | "excluded-selector"
   | "already-processed"
@@ -136,6 +138,10 @@ export interface ElementReport {
   appliedDirection: AppliedDirection | null;
   originalDir: string | null;
   processed: boolean;
+  /** Whether the element is in the top-level frame (false inside an iframe). */
+  topFrame: boolean;
+  /** Tag of the shadow host if the element lives in a shadow root, else null. */
+  shadowHost: string | null;
 }
 
 /**

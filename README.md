@@ -154,7 +154,9 @@ pages.
 These are inherent browser constraints, not bugs:
 
 - **Closed Shadow DOM** cannot be traversed by content scripts.
-- **Cross-origin iframes** cannot be accessed.
+- **Cross-origin iframes** cannot be accessed; each is logged in diagnostics
+  with the `unsupported-frame` reason. Same-origin frames run their own content
+  script.
 - **Canvas** text is rendered pixels and cannot be processed without OCR.
 - Inside an editor (`contenteditable`) only the host receives `dir="auto"`; the
   content subtree is deliberately left untouched to protect caret and selection
