@@ -5,14 +5,19 @@
   "type": "module",
   "private": true,
   "license": "MIT",
+  "engines": {
+    "node": ">=23.6.0"
+  },
   "scripts": {
     "build": "node scripts/build.ts",
     "build:chrome": "node scripts/build.ts --browser=chrome",
     "build:firefox": "node scripts/build.ts --browser=firefox",
+    "build:all": "npm run build:chrome && npm run build:firefox",
     "watch": "node scripts/build.ts --browser=chrome --watch",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
+    "lint:ext": "web-ext lint --source-dir dist/firefox --no-config",
     "format": "prettier --write \"src/**/*.{ts,html,css,json}\" \"tests/**/*.ts\""
   },
   "devDependencies": {
@@ -21,7 +26,8 @@
     "esbuild": "^0.24.2",
     "jsdom": "^25.0.1",
     "typescript": "^5.7.2",
-    "vitest": "^2.1.8"
+    "vitest": "^2.1.8",
+    "web-ext": "^10.10.0"
   },
   "allowScripts": {
     "esbuild@0.24.2": true,

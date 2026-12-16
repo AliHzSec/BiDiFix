@@ -1,5 +1,7 @@
 # BiDiFix
 
+[![CI](https://github.com/AliHzSec/BiDiFix/actions/workflows/ci.yml/badge.svg)](https://github.com/AliHzSec/BiDiFix/actions/workflows/ci.yml)
+
 Fixing bidirectional text on the web.
 
 BiDiFix is an open-source, cross-browser extension that detects and corrects the
@@ -7,9 +9,9 @@ display of bidirectional (RTL/LTR) text — Persian, Arabic, Hebrew mixed with
 English and other LTR content — without altering the page's logical content,
 DOM order, or layout.
 
-> **Status:** Chrome (Manifest V3), actively developed. The architecture is
-> browser-agnostic and Firefox-ready; a Firefox build is planned but not yet
-> shipped.
+> **Status:** Manifest V3, actively developed. A single shared codebase builds
+> for both **Chrome** (min 114) and **Firefox** (min 140); the Chrome build is
+> the primary test target so far.
 
 ## Why
 
@@ -50,21 +52,38 @@ differences live only in `platform/` and `manifests/`.
 
 ## Develop
 
-Requires Node 18+ (developed on Node 26).
+Requires Node 23.6+ (the build script runs TypeScript directly via Node's
+native type stripping); developed on Node 26.
 
 ```
 npm install
-npm run build          # builds dist/chrome
+npm run build          # build dist/chrome
+npm run build:firefox  # build dist/firefox
+npm run build:all      # build both
 npm run watch          # rebuild on change (chrome)
 npm test               # run unit tests
 npm run typecheck      # tsc --noEmit
+npm run lint:ext       # web-ext lint of the Firefox build
 ```
+
+CI (GitHub Actions) runs typecheck, tests, both builds, and the Firefox lint on
+every push and pull request to `master`.
 
 ### Load in Chrome
 
 1. `npm run build`
 2. Open `chrome://extensions`, enable **Developer mode**.
 3. **Load unpacked** → select `dist/chrome`.
+
+### Load in Firefox
+
+1. `npm run build:firefox`
+2. Open `about:debugging#/runtime/this-firefox`.
+3. **Load Temporary Add-on…** → select `dist/firefox/manifest.json`.
+
+Firefox requires version 140+ (for the data-collection consent manifest key).
+On first use it may prompt to grant host access, since MV3 host permissions are
+opt-in there.
 
 ## Scope of this phase
 
@@ -88,9 +107,13 @@ Implemented:
   summary stats, search/status filter, JSON export, copy, and clear.
 - **Report this element** — right-click context menu that captures a detailed,
   DOM-grounded report and opens it in the diagnostics page.
+- **Cross-browser builds** — Chrome and Firefox builds from one codebase,
+  validated by `web-ext lint`, with GitHub Actions CI running typecheck, tests,
+  both builds, and the lint on every push/PR.
 
 Planned (next phases): specialized form/component handlers, Shadow DOM
-traversal, observing site-driven `dir` changes, icons, and the Firefox build.
+traversal, observing site-driven `dir` changes, icons, and broader manual
+testing of the Firefox build.
 
 ## Known limitations
 
