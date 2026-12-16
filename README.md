@@ -109,7 +109,9 @@ Implemented:
   item still renders correctly; nested lists resolve independently, and a single
   foreign table cell never reverses the columns (spec §9, §10).
 - Per-site rules with precise host matching; user-configurable exclusion
-  selectors.
+  selectors; optional **custom per-selector direction rules** per host
+  (`{ "selector": ".article", "direction": "rtl" }`) that override detection
+  (spec §18).
 - Content script with a debounced `MutationObserver`; service worker.
 - **Popup** — global/host toggles, direction override, live stats,
   reprocess/restore, links to settings and diagnostics.

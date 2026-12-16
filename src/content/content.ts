@@ -65,6 +65,7 @@ function start(): void {
       minStrongChars: settings.minStrongChars,
       maxElementsPerBatch: settings.performance.maxElementsPerBatch,
       excludedSelectors: settings.excludedSelectors,
+      selectorRules: site.selectorRules,
     },
     logger,
     restore,

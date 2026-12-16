@@ -17,6 +17,15 @@ export type DirectionOverride = "auto" | "rtl" | "ltr";
 
 export type ResolvedDirection = Direction | "neutral";
 
+/**
+ * Optional advanced rule: force a direction on elements matching a CSS selector
+ * (spec §18 "Custom Rules"). "auto" means detect normally (no override).
+ */
+export interface SelectorRule {
+  selector: string;
+  direction: DirectionOverride;
+}
+
 /** Per-host behaviour rule. */
 export interface SiteRule {
   /** Exact host, e.g. "docs.example.com" (no scheme, no port). */
@@ -27,6 +36,8 @@ export interface SiteRule {
   enabled: boolean;
   /** Direction policy for matching hosts. */
   direction: DirectionOverride;
+  /** Optional per-selector direction overrides for this host. */
+  selectorRules: SelectorRule[];
 }
 
 export interface DiagnosticsSettings {
