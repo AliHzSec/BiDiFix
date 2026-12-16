@@ -121,6 +121,8 @@ Implemented:
   summary stats, search/status filter, JSON export, copy, and clear.
 - **Report this element** — right-click context menu that captures a detailed,
   DOM-grounded report and opens it in the diagnostics page.
+- **Dark and light themes** across popup, options, and diagnostics, following the
+  OS `prefers-color-scheme` (spec §29).
 - **Open Shadow DOM** — the scanner descends into open shadow roots and the
   `MutationObserver` observes them too, so web components built with Shadow DOM
   are processed like the rest of the page (spec §16).
