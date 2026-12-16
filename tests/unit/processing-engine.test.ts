@@ -57,17 +57,82 @@ describe("ProcessingEngine", () => {
     expect(document.getElementById("d")!.getAttribute("dir")).toBe("ltr");
   });
 
-  it("keeps list markers independent: li gets dir, ul does not", () => {
+  it("resolves a Persian-dominant list on the container, governing its items", () => {
     document.body.innerHTML = `
       <ul id="list">
-        <li id="e">نصب Node.js</li>
-        <li id="f">Configure the API endpoint</li>
+        <li id="e">نصب و راه‌اندازی پروژه</li>
+        <li id="f">پیکربندی سرویس مانیتورینگ</li>
+        <li id="g">Install Node.js</li>
       </ul>`;
     const { engine } = makeEngine();
     engine.processTree(document.body);
-    expect(document.getElementById("e")!.getAttribute("dir")).toBe("rtl");
-    expect(document.getElementById("f")!.hasAttribute("dir")).toBe(false); // english, already ltr
-    expect(document.getElementById("list")!.hasAttribute("dir")).toBe(false); // layout untouched
+    // The list direction is set once, so every marker sits on the same side...
+    expect(document.getElementById("list")!.getAttribute("dir")).toBe("rtl");
+    // ...and individual items are NOT given their own dir (no split markers).
+    expect(document.getElementById("e")!.hasAttribute("dir")).toBe(false);
+    expect(document.getElementById("f")!.hasAttribute("dir")).toBe(false);
+    expect(document.getElementById("g")!.hasAttribute("dir")).toBe(false);
+  });
+
+  it("leaves an English-dominant list at the default direction", () => {
+    document.body.innerHTML = `
+      <ul id="list">
+        <li id="e">Install the application</li>
+        <li id="f">Configure the main endpoint</li>
+        <li id="g">نصب فارسی</li>
+      </ul>`;
+    const { engine } = makeEngine();
+    engine.processTree(document.body);
+    expect(document.getElementById("list")!.hasAttribute("dir")).toBe(false);
+    expect(document.getElementById("g")!.hasAttribute("dir")).toBe(false);
+  });
+
+  it("gives a nested list its own independent direction", () => {
+    document.body.innerHTML = `
+      <ul id="outer">
+        <li id="o1">تنظیمات اصلی پروژه فارسی</li>
+        <li>
+          <ul id="inner">
+            <li id="i1">Browser configuration options</li>
+            <li id="i2">Direction detection settings</li>
+          </ul>
+        </li>
+      </ul>`;
+    const { engine } = makeEngine();
+    engine.processTree(document.body);
+    expect(document.getElementById("outer")!.getAttribute("dir")).toBe("rtl");
+    // The nested English list sits inside an RTL list, so it is explicitly set
+    // to ltr to override the inherited rtl — an independent context.
+    expect(document.getElementById("inner")!.getAttribute("dir")).toBe("ltr");
+  });
+
+  it("does not reorder table columns or set dir on table/tr", () => {
+    document.body.innerHTML = `
+      <table id="t"><tbody><tr id="r">
+        <td id="g">معماری پروژه</td>
+        <td id="h">API Reference</td>
+      </tr></tbody></table>`;
+    const { engine } = makeEngine();
+    engine.processTree(document.body);
+    expect(document.getElementById("g")!.getAttribute("dir")).toBe("rtl");
+    // Balanced bilingual table: columns are not reversed by one Persian cell.
+    expect(document.getElementById("t")!.hasAttribute("dir")).toBe(false);
+    expect(document.getElementById("r")!.hasAttribute("dir")).toBe(false);
+    const cells = Array.from(document.querySelectorAll("#r td")).map((c) => c.id);
+    expect(cells).toEqual(["g", "h"]); // logical order preserved
+  });
+
+  it("resolves a Persian-dominant table's column direction without touching cells' order", () => {
+    document.body.innerHTML = `
+      <table id="t"><tbody>
+        <tr><td id="c1">بخش معماری</td><td id="c2">توضیحات کامل</td></tr>
+        <tr><td id="c3">تشخیص جهت متن</td><td id="c4">Core</td></tr>
+      </tbody></table>`;
+    const { engine } = makeEngine();
+    engine.processTree(document.body);
+    expect(document.getElementById("t")!.getAttribute("dir")).toBe("rtl");
+    const cells = Array.from(document.querySelectorAll("#t td")).map((c) => c.id);
+    expect(cells).toEqual(["c1", "c2", "c3", "c4"]); // DOM order never changes
   });
 
   it("does not reorder table columns or set dir on table/tr", () => {

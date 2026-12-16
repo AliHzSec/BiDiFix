@@ -72,6 +72,11 @@ Implemented:
 
 - Detection engine, DOM scanning/own-text analysis, processing engine (block +
   code handling), reversible application, and diagnostics logging.
+- **Contextual direction for lists and tables** — a list (`ul`/`ol`) or table
+  takes the majority direction of its items (by item vote, not letter volume),
+  so a mostly-Persian list flips its markers to the right as a whole while each
+  item still renders correctly; nested lists resolve independently, and a single
+  foreign table cell never reverses the columns (spec §9, §10).
 - Per-site rules with precise host matching; user-configurable exclusion
   selectors.
 - Content script with a debounced `MutationObserver`; service worker.
@@ -84,9 +89,8 @@ Implemented:
 - **Report this element** — right-click context menu that captures a detailed,
   DOM-grounded report and opens it in the diagnostics page.
 
-Planned (next phases): specialized list/table/form/component handlers,
-contextual direction for short ambiguous strings, Shadow DOM traversal, icons,
-and the Firefox build.
+Planned (next phases): specialized form/component handlers, Shadow DOM
+traversal, observing site-driven `dir` changes, icons, and the Firefox build.
 
 ## Known limitations
 

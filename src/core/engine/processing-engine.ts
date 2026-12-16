@@ -5,11 +5,18 @@ import type {
   ProcessingStatus,
   ResolvedDirection,
 } from "../../shared/types";
+import {
+  CONTAINER_DIRECTION_THRESHOLD,
+  resolveContainerDirection,
+  type ContainerResolution,
+} from "../detection/context-resolver";
 import { detectDirection } from "../detection/direction-detector";
 import { getInheritedDirection } from "../detection/direction-context";
 import { scanElements } from "../dom/dom-scanner";
 import { collectOwnText } from "../dom/tree-analyzer";
 import type { ProcessingContext } from "./processing-context";
+
+const APPLIED_ATTR = "data-bidifix-applied";
 
 interface DetectionSummary {
   direction: ResolvedDirection;
@@ -58,6 +65,12 @@ function keepValidSelectors(selectors: string[]): string[] {
 export class ProcessingEngine {
   /** element -> signature of the last decision applied to it. */
   private readonly processed = new WeakMap<Element, string>();
+  /**
+   * List items whose text direction is governed by a resolved ancestor list,
+   * so they inherit it instead of getting their own `dir` (which would split
+   * marker sides — spec §9).
+   */
+  private readonly governed = new WeakSet<Element>();
   private readonly excludedSelectors: string[];
 
   constructor(private readonly ctx: ProcessingContext) {
@@ -80,10 +93,19 @@ export class ProcessingEngine {
       }
       budget -= 1;
       try {
-        if (candidate.kind === "code") {
-          this.processCode(candidate.element);
-        } else {
-          this.processBlock(candidate.element);
+        switch (candidate.kind) {
+          case "code":
+            this.processCode(candidate.element);
+            break;
+          case "list":
+            this.processList(candidate.element);
+            break;
+          case "table":
+            this.processTable(candidate.element);
+            break;
+          case "block":
+            this.processBlock(candidate.element);
+            break;
         }
       } catch (error) {
         this.emitError(candidate.element, error);
@@ -97,7 +119,117 @@ export class ProcessingEngine {
     this.applyDirection(element, "ltr", "code-forced-ltr", EMPTY_SUMMARY);
   }
 
+  private resolveContainer(itemTexts: string[]): ContainerResolution {
+    return resolveContainerDirection(itemTexts, {
+      minStrongChars: this.ctx.config.minStrongChars,
+      overrideShare: this.ctx.config.overrideShare,
+      threshold: CONTAINER_DIRECTION_THRESHOLD,
+    });
+  }
+
+  private containerSummary(resolution: ContainerResolution): DetectionSummary {
+    return {
+      direction: resolution.direction,
+      confidence: resolution.majorityShare,
+      rtl: resolution.rtlItems,
+      ltr: resolution.ltrItems,
+    };
+  }
+
+  /**
+   * Resolve a list's direction from its items collectively and set it on the
+   * list element so every marker sits on the same side. Items are then governed
+   * (they inherit the list direction) rather than getting their own `dir`.
+   */
+  private processList(element: Element): void {
+    const items = Array.from(element.children).filter((child) => child.tagName === "LI");
+    const resolution = this.resolveContainer(items.map(collectOwnText));
+    const summary = this.containerSummary(resolution);
+    const policy = this.ctx.config.directionPolicy;
+    const forced = policy === "rtl" || policy === "ltr";
+
+    if (!forced && !resolution.decided) {
+      // Genuinely mixed: leave the list undecided and let each item decide for
+      // itself (fallback). Ensure items are not governed by a stale decision.
+      for (const item of items) this.governed.delete(item);
+      const reason =
+        resolution.rtlItems + resolution.ltrItems === 0
+          ? "no-strong-directional"
+          : "low-confidence";
+      this.emit(element, summary, "skipped", reason, null);
+      return;
+    }
+
+    for (const item of items) this.governed.add(item);
+    const target = forced ? policy : (resolution.direction as Direction);
+    this.applyContainerDirection(element, target, forced ? "user-override" : undefined, summary);
+  }
+
+  /**
+   * Resolve a table's column direction from its cells. Cell *text* direction is
+   * handled per-cell (as blocks) and is independent of column order, so a
+   * single foreign cell never reverses the columns (spec §10).
+   */
+  private processTable(element: Element): void {
+    const cells = Array.from(element.querySelectorAll("th, td")).filter(
+      (cell) => cell.closest("table") === element,
+    );
+    const resolution = this.resolveContainer(cells.map(collectOwnText));
+    const summary = this.containerSummary(resolution);
+    const policy = this.ctx.config.directionPolicy;
+    const forced = policy === "rtl" || policy === "ltr";
+
+    if (!forced && !resolution.decided) {
+      const reason =
+        resolution.rtlItems + resolution.ltrItems === 0
+          ? "no-strong-directional"
+          : "low-confidence";
+      this.emit(element, summary, "skipped", reason, null);
+      return;
+    }
+
+    const target = forced ? policy : (resolution.direction as Direction);
+    this.applyContainerDirection(element, target, forced ? "user-override" : undefined, summary);
+  }
+
+  private applyContainerDirection(
+    element: Element,
+    target: Direction,
+    forcedReason: "user-override" | undefined,
+    summary: DetectionSummary,
+  ): void {
+    const reason =
+      forcedReason ?? (target === "rtl" ? "rtl-dominant-content" : "ltr-dominant-content");
+    const inherited = getInheritedDirection(element) ?? "ltr";
+    if (!forcedReason && target === inherited && !element.hasAttribute(APPLIED_ATTR)) {
+      this.emit(
+        element,
+        summary,
+        "unchanged",
+        "already-correct",
+        null,
+        element.getAttribute("dir"),
+      );
+      return;
+    }
+    this.applyDirection(element, target, reason, summary);
+  }
+
   private processBlock(element: Element): void {
+    // Items of a resolved list inherit the list's direction; do not give them
+    // their own `dir` (that would shift this item's marker out of line).
+    if (this.governed.has(element)) {
+      this.emit(
+        element,
+        EMPTY_SUMMARY,
+        "unchanged",
+        "already-correct",
+        null,
+        element.getAttribute("dir"),
+      );
+      return;
+    }
+
     const text = collectOwnText(element);
     const result = detectDirection(text, {
       overrideShare: this.ctx.config.overrideShare,
@@ -118,7 +250,7 @@ export class ProcessingEngine {
     const signature = `${policy}|${result.direction}|${inherited}|${result.rtl}|${result.ltr}`;
 
     // Skip re-work if nothing direction-relevant changed and our fix is intact.
-    if (this.processed.get(element) === signature && element.hasAttribute("data-bidifix-applied")) {
+    if (this.processed.get(element) === signature && element.hasAttribute(APPLIED_ATTR)) {
       return;
     }
     this.processed.set(element, signature);
@@ -135,7 +267,7 @@ export class ProcessingEngine {
     const target = result.direction as Direction;
     // Don't add a redundant `dir` when the inherited/base direction already
     // matches — keep DOM manipulation minimal (spec §2.4).
-    if (target === inherited && !element.hasAttribute("data-bidifix-applied")) {
+    if (target === inherited && !element.hasAttribute(APPLIED_ATTR)) {
       this.emit(
         element,
         summary,
