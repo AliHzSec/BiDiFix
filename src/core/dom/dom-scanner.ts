@@ -13,12 +13,19 @@ export interface ScanCandidate {
  * and code elements are treated as atomic (we don't look for candidates inside
  * them).
  *
- * `root` itself is included if it is a candidate.
+ * `root` itself is included if it is a candidate. An optional `shouldSkip`
+ * predicate prunes a matching element and its whole subtree (used for
+ * user-configured exclusion selectors), keeping the exclusion policy out of the
+ * core itself.
  */
-export function scanElements(root: Element): ScanCandidate[] {
+export function scanElements(
+  root: Element,
+  shouldSkip?: (element: Element) => boolean,
+): ScanCandidate[] {
   const results: ScanCandidate[] = [];
 
   const walk = (element: Element): void => {
+    if (shouldSkip?.(element)) return; // prune excluded subtree
     const cls = classifyElement(element);
     if (cls === "skip" || cls === "editable") return; // prune entire subtree
 

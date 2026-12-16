@@ -22,7 +22,12 @@ export { MutationManager, type MutationManagerOptions } from "./dom/mutation-man
 export { ProcessingEngine } from "./engine/processing-engine";
 export { type EngineConfig, type ProcessingContext } from "./engine/processing-context";
 
-export { EventLogger, type EventLoggerOptions } from "./diagnostics/event-logger";
+export {
+  EventLogger,
+  type EventLoggerOptions,
+  type EventListener,
+} from "./diagnostics/event-logger";
 export { buildStats } from "./diagnostics/diagnostic-engine";
+export { buildElementReport } from "./diagnostics/report-builder";
 
 export { RestoreManager } from "./restoration/restore-manager";

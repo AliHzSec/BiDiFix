@@ -52,6 +52,8 @@ export interface Settings {
   /** Minimum count of strong directional characters required to act. */
   minStrongChars: number;
   siteRules: SiteRule[];
+  /** CSS selectors whose matching elements (and subtrees) are never processed. */
+  excludedSelectors: string[];
   diagnostics: DiagnosticsSettings;
   performance: PerformanceSettings;
 }
@@ -99,14 +101,46 @@ export interface ProcessingStats {
   errors: number;
 }
 
-/** Message protocol between popup/background and content scripts. */
+/** Detailed report produced by "Report this element" (spec §21). */
+export interface ElementReport {
+  timestamp: string;
+  host: string;
+  frameUrl: string;
+  tag: string;
+  id: string | null;
+  classes: string[];
+  attributes: Record<string, string>;
+  /** Tag names from the element up to the document root. */
+  ancestry: string[];
+  ownTextSample: string;
+  directionDetected: ResolvedDirection;
+  rtlCharacters: number;
+  ltrCharacters: number;
+  confidence: number;
+  decided: boolean;
+  reason: ProcessingReason;
+  computedDirection: string;
+  computedTextAlign: string;
+  appliedDirection: Direction | null;
+  originalDir: string | null;
+  processed: boolean;
+}
+
+/**
+ * Message protocol. Direction is noted per variant:
+ *   popup → content (via tabs): GET_STATE, REPROCESS, RESTORE
+ *   background → content (via tabs): REPORT_ELEMENT
+ *   content/pages → background (via runtime): DIAG_APPEND, DIAG_GET, DIAG_CLEAR, REPORT_STORE
+ */
 export type Message =
   | { type: "GET_STATE" }
-  | { type: "SET_GLOBAL_ENABLED"; enabled: boolean }
-  | { type: "SET_HOST_ENABLED"; host: string; enabled: boolean }
-  | { type: "SET_HOST_DIRECTION"; host: string; direction: DirectionOverride }
   | { type: "REPROCESS" }
-  | { type: "RESTORE" };
+  | { type: "RESTORE" }
+  | { type: "REPORT_ELEMENT" }
+  | { type: "DIAG_APPEND"; events: DiagnosticEvent[] }
+  | { type: "DIAG_GET" }
+  | { type: "DIAG_CLEAR" }
+  | { type: "REPORT_STORE"; report: ElementReport };
 
 export interface StateResponse {
   host: string;
@@ -114,4 +148,15 @@ export interface StateResponse {
   hostEnabled: boolean;
   activeDirection: DirectionOverride;
   stats: ProcessingStats;
+}
+
+export interface DiagnosticsResponse {
+  events: DiagnosticEvent[];
+  lastReport: ElementReport | null;
+}
+
+/** Shape persisted under the diagnostics storage key. */
+export interface StoredDiagnostics {
+  events: DiagnosticEvent[];
+  lastReport: ElementReport | null;
 }

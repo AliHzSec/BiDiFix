@@ -40,16 +40,40 @@ function round2(value: number): number {
  * direction-relevant content is unchanged, which prevents redundant work and
  * helps avoid mutation loops (spec §15, §23).
  */
+/** Validate a selector once so a bad user-supplied rule can't throw per call. */
+function keepValidSelectors(selectors: string[]): string[] {
+  if (selectors.length === 0 || typeof document === "undefined") return selectors;
+  const probe = document.createElement("div");
+  return selectors.filter((selector) => {
+    try {
+      probe.matches(selector);
+      return true;
+    } catch {
+      console.warn("[BiDiFix] ignoring invalid exclusion selector:", selector);
+      return false;
+    }
+  });
+}
+
 export class ProcessingEngine {
   /** element -> signature of the last decision applied to it. */
   private readonly processed = new WeakMap<Element, string>();
+  private readonly excludedSelectors: string[];
 
-  constructor(private readonly ctx: ProcessingContext) {}
+  constructor(private readonly ctx: ProcessingContext) {
+    this.excludedSelectors = keepValidSelectors(ctx.config.excludedSelectors);
+  }
+
+  private isExcluded(element: Element): boolean {
+    return this.excludedSelectors.some((selector) => element.matches(selector));
+  }
 
   /** Scan `root` and process every block/code candidate under it. */
   processTree(root: Element): void {
     let budget = this.ctx.config.maxElementsPerBatch;
-    for (const candidate of scanElements(root)) {
+    const shouldSkip =
+      this.excludedSelectors.length > 0 ? (el: Element) => this.isExcluded(el) : undefined;
+    for (const candidate of scanElements(root, shouldSkip)) {
       if (budget <= 0) {
         this.emit(candidate.element, EMPTY_SUMMARY, "skipped", "processing-limit-reached", null);
         break;

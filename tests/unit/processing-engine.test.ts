@@ -6,7 +6,7 @@ import { RestoreManager } from "../../src/core/restoration/restore-manager";
 import { DEFAULT_SETTINGS } from "../../src/shared/constants";
 import type { DirectionOverride } from "../../src/shared/types";
 
-function makeEngine(policy: DirectionOverride = "auto") {
+function makeEngine(policy: DirectionOverride = "auto", excludedSelectors: string[] = []) {
   const logger = new EventLogger(DEFAULT_SETTINGS.diagnostics);
   const restore = new RestoreManager();
   const engine = new ProcessingEngine({
@@ -16,6 +16,7 @@ function makeEngine(policy: DirectionOverride = "auto") {
       overrideShare: 0.75,
       minStrongChars: 1,
       maxElementsPerBatch: 1000,
+      excludedSelectors,
     },
     logger,
     restore,
@@ -107,6 +108,16 @@ describe("ProcessingEngine", () => {
     const afterFirst = logger.getEvents().length;
     engine.processTree(document.body);
     expect(logger.getEvents().length).toBe(afterFirst);
+  });
+
+  it("skips elements matching an excluded selector (and ignores invalid ones)", () => {
+    document.body.innerHTML = `
+      <p id="a">این پاراگراف باید اصلاح شود و متن کافی دارد</p>
+      <div class="no-fix"><p id="b">این پاراگراف نباید اصلاح شود چون مستثنا است</p></div>`;
+    const { engine } = makeEngine("auto", [".no-fix", "::::invalid"]);
+    engine.processTree(document.body);
+    expect(document.getElementById("a")!.getAttribute("dir")).toBe("rtl");
+    expect(document.getElementById("b")!.hasAttribute("dir")).toBe(false);
   });
 
   it("honours a forced-RTL direction policy", () => {

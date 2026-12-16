@@ -3,6 +3,9 @@ import type { Settings } from "../types";
 /** Storage key under which settings are persisted. */
 export const SETTINGS_KEY = "bidifix.settings";
 
+/** Storage key under which aggregated diagnostics are persisted. */
+export const DIAGNOSTICS_KEY = "bidifix.diagnostics";
+
 /** Marker attributes applied to elements the extension modifies. */
 export const ATTR_APPLIED = "data-bidifix-applied";
 export const ATTR_ORIGINAL_DIR = "data-bidifix-orig-dir";
@@ -17,6 +20,7 @@ export const DEFAULT_SETTINGS: Settings = {
   overrideShare: 0.75,
   minStrongChars: 1,
   siteRules: [],
+  excludedSelectors: [],
   diagnostics: {
     enabled: true,
     maxEvents: 5000,

@@ -24,6 +24,8 @@ const ui = {
   notice: el<HTMLParagraphElement>("notice"),
   reprocess: el<HTMLButtonElement>("reprocess"),
   restore: el<HTMLButtonElement>("restore"),
+  openSettings: el<HTMLButtonElement>("open-settings"),
+  openDiagnostics: el<HTMLButtonElement>("open-diagnostics"),
   stats: {
     processed: el<HTMLSpanElement>("stat-processed"),
     fixed: el<HTMLSpanElement>("stat-fixed"),
@@ -158,6 +160,14 @@ ui.restore.addEventListener("click", async () => {
     /* content script absent; nothing to restore */
   }
   await refreshStats();
+});
+
+ui.openSettings.addEventListener("click", () => {
+  api.runtime.openOptionsPage();
+});
+
+ui.openDiagnostics.addEventListener("click", () => {
+  void api.tabs.create({ url: api.runtime.getURL("diagnostics/diagnostics.html") });
 });
 
 void init().catch((error) => {

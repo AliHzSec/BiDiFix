@@ -7,17 +7,20 @@ display of bidirectional (RTL/LTR) text — Persian, Arabic, Hebrew mixed with
 English and other LTR content — without altering the page's logical content,
 DOM order, or layout.
 
-> **Status:** Phase 1 — Chrome (Manifest V3). The architecture is browser-agnostic
-> and Firefox-ready; a Firefox build is planned but not yet shipped.
+> **Status:** Chrome (Manifest V3), actively developed. The architecture is
+> browser-agnostic and Firefox-ready; a Firefox build is planned but not yet
+> shipped.
 
 ## Why
 
-`dir="auto"` decides direction from the *first* strongly-directional character,
+`dir="auto"` decides direction from the _first_ strongly-directional character,
 so a Persian paragraph beginning with an English acronym (`API برای ...`) is
-mis-rendered as LTR. BiDiFix decides from the *dominant* strong-character count,
-which is symmetric and robust, then sets a standard `dir` and lets the browser's
-BiDi engine do the per-character reordering. Numbers and punctuation are weak and
-never flip a paragraph.
+mis-rendered as LTR. BiDiFix uses a hybrid rule: it takes the first strong
+character's direction, but lets a clear strong-character count majority override
+it. This fixes both the acronym-first case and short Persian items whose
+embedded Latin term (e.g. `نصب Node.js`) outnumbers the Persian letters. It then
+sets a standard `dir` and lets the browser's BiDi engine do the per-character
+reordering. Numbers and punctuation are weak and never flip a paragraph.
 
 ## Architecture
 
@@ -65,15 +68,25 @@ npm run typecheck      # tsc --noEmit
 
 ## Scope of this phase
 
-Implemented: the detection engine, DOM scanning/own-text analysis, the
-processing engine (block + code handling), reversible application, diagnostics
-logging, per-site rules with precise host matching, the content script with a
-debounced `MutationObserver`, the service worker, and the popup (global/host
-toggles, direction override, stats, reprocess/restore).
+Implemented:
 
-Planned (next phases): specialized list/table/form/component handlers, the
-options and diagnostics pages, Shadow DOM traversal, "report this element",
-icons, and the Firefox build.
+- Detection engine, DOM scanning/own-text analysis, processing engine (block +
+  code handling), reversible application, and diagnostics logging.
+- Per-site rules with precise host matching; user-configurable exclusion
+  selectors.
+- Content script with a debounced `MutationObserver`; service worker.
+- **Popup** — global/host toggles, direction override, live stats,
+  reprocess/restore, links to settings and diagnostics.
+- **Options page** — general, detection, websites (per-host rule editor),
+  exclusions, performance, diagnostics, and privacy settings, with auto-save.
+- **Diagnostics page** — persistent, background-aggregated event store with
+  summary stats, search/status filter, JSON export, copy, and clear.
+- **Report this element** — right-click context menu that captures a detailed,
+  DOM-grounded report and opens it in the diagnostics page.
+
+Planned (next phases): specialized list/table/form/component handlers,
+contextual direction for short ambiguous strings, Shadow DOM traversal, icons,
+and the Firefox build.
 
 ## Known limitations
 

@@ -10,6 +10,7 @@ export function mergeSettings(stored: Partial<Settings> | undefined): Settings {
     diagnostics: { ...DEFAULT_SETTINGS.diagnostics, ...stored.diagnostics },
     performance: { ...DEFAULT_SETTINGS.performance, ...stored.performance },
     siteRules: Array.isArray(stored.siteRules) ? stored.siteRules : [],
+    excludedSelectors: Array.isArray(stored.excludedSelectors) ? stored.excludedSelectors : [],
   };
 }
 
