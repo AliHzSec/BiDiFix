@@ -115,14 +115,20 @@ Implemented:
   treats the element as site-owned: it drops its own markers and never writes to
   that element again, so it can't fight the site in a loop (spec §2.6). All
   writes go through one chokepoint, which makes this provable.
+- **Form fields and components** — free-text inputs, `textarea`s, and
+  `contenteditable` hosts get `dir="auto"` (reversible), so they adapt live as
+  the user types without us touching the value, caret, or the editor's subtree;
+  non-text controls (checkbox, submit, date, …) are left alone, and a
+  `<button>`'s static label is direction-detected like any other block
+  (spec §12).
 - **Extension icons** — generated at build time (`npm run icons`) and bundled
   into both builds for the toolbar and extensions UI.
 - **Cross-browser builds** — Chrome and Firefox builds from one codebase,
   validated by `web-ext lint`, with GitHub Actions CI running typecheck, tests,
   both builds, and the lint on every push/PR.
 
-Planned (next phases): specialized form/component handlers and broader manual
-testing of the Firefox build.
+Planned (next phases): broader manual testing of the Firefox build on live
+pages.
 
 ## Known limitations
 
@@ -131,8 +137,10 @@ These are inherent browser constraints, not bugs:
 - **Closed Shadow DOM** cannot be traversed by content scripts.
 - **Cross-origin iframes** cannot be accessed.
 - **Canvas** text is rendered pixels and cannot be processed without OCR.
-- Editable elements (`input`, `textarea`, `contenteditable`) are intentionally
-  left untouched in this phase to avoid disturbing caret/selection behaviour.
+- Inside an editor (`contenteditable`) only the host receives `dir="auto"`; the
+  content subtree is deliberately left untouched to protect caret and selection
+  behaviour, so a multi-paragraph editor gets one base direction rather than
+  per-paragraph detection.
 
 ## License
 

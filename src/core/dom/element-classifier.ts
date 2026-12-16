@@ -9,7 +9,7 @@ export type ElementClass =
   | "code" // code/pre — forced LTR, never direction-detected
   | "list" // ul/ol — direction resolved from its items as a whole
   | "table" // table — direction (column order) resolved from its cells
-  | "editable" // inputs / contenteditable — protected, skipped for safety
+  | "form-field" // text input / textarea / contenteditable — set dir="auto"
   | "skip" // element (and subtree) we never touch
   | "inline"; // inline flow content handled as part of its block ancestor
 
@@ -52,8 +52,30 @@ const SKIP_TAGS = new Set([
 /** Code-ish elements: always LTR, never direction-detected (spec §8). */
 const CODE_TAGS = new Set(["pre", "code", "kbd", "samp", "var", "tt"]);
 
-/** Form controls whose value/caret behaviour we must not disturb (spec §12). */
-const FORM_INPUT_TAGS = new Set(["input", "textarea"]);
+/**
+ * `<input type>` values that are NOT free-text entry. Their direction is either
+ * meaningless (checkbox, file, color, range, hidden) or author-controlled chrome
+ * (button, submit, reset, image), so we leave them alone. Everything else
+ * (text, search, email, url, tel, password, number, or an unknown/absent type,
+ * which HTML treats as text) is free-text entry and gets dir="auto" (spec §12).
+ */
+const NON_TEXT_INPUT_TYPES = new Set([
+  "button",
+  "submit",
+  "reset",
+  "image",
+  "checkbox",
+  "radio",
+  "file",
+  "color",
+  "range",
+  "hidden",
+  "date",
+  "datetime-local",
+  "month",
+  "week",
+  "time",
+]);
 
 /**
  * Block-level / text-container elements whose base direction may be set.
@@ -92,11 +114,12 @@ const BLOCK_TAGS = new Set([
   "address",
   "fieldset",
   "legend",
+  // A button's label is static text, so it is detected like any other block.
+  "button",
+  "output",
 ]);
 
-function isEditable(element: Element): boolean {
-  const tag = element.tagName.toLowerCase();
-  if (FORM_INPUT_TAGS.has(tag)) return true;
+function isContentEditableHost(element: Element): boolean {
   // `isContentEditable` reflects inherited editability for attached elements.
   if (element instanceof HTMLElement && element.isContentEditable) return true;
   // Fallback for detached elements (e.g. unit tests) where the property is
@@ -105,10 +128,26 @@ function isEditable(element: Element): boolean {
   return attr !== null && attr !== "false";
 }
 
+/**
+ * How to treat a form/editable element: "form-field" if it is free-text entry
+ * we should set dir="auto" on, "skip" if it is a non-text control, otherwise
+ * null (not a form/editable element at all).
+ */
+function classifyFormElement(element: Element, tag: string): ElementClass | null {
+  if (tag === "textarea") return "form-field";
+  if (tag === "input") {
+    const type = (element.getAttribute("type") ?? "text").toLowerCase();
+    return NON_TEXT_INPUT_TYPES.has(type) ? "skip" : "form-field";
+  }
+  if (isContentEditableHost(element)) return "form-field";
+  return null;
+}
+
 export function classifyElement(element: Element): ElementClass {
   const tag = element.tagName.toLowerCase();
   if (SKIP_TAGS.has(tag)) return "skip";
-  if (isEditable(element)) return "editable";
+  const form = classifyFormElement(element, tag);
+  if (form !== null) return form;
   if (CODE_TAGS.has(tag)) return "code";
   if (LIST_TAGS.has(tag)) return "list";
   if (TABLE_TAGS.has(tag)) return "table";

@@ -1,6 +1,6 @@
 import { classifyElement } from "./element-classifier";
 
-export type CandidateKind = "block" | "code" | "list" | "table";
+export type CandidateKind = "block" | "code" | "list" | "table" | "form-field";
 
 export interface ScanCandidate {
   element: Element;
@@ -9,9 +9,10 @@ export interface ScanCandidate {
 
 /**
  * Depth-first scan from `root` collecting block and code candidates. Subtrees
- * of skipped and editable elements are pruned so we never descend into them,
- * and code elements are treated as atomic (we don't look for candidates inside
- * them).
+ * of skipped elements are pruned so we never descend into them, and code and
+ * form-field elements are treated as atomic (we don't look for candidates
+ * inside them — in particular we never descend into a contenteditable host,
+ * which protects editor caret/selection behaviour).
  *
  * `root` itself is included if it is a candidate. An optional `shouldSkip`
  * predicate prunes a matching element and its whole subtree (used for
@@ -27,11 +28,11 @@ export function scanElements(
   const walk = (element: Element): void => {
     if (shouldSkip?.(element)) return; // prune excluded subtree
     const cls = classifyElement(element);
-    if (cls === "skip" || cls === "editable") return; // prune entire subtree
+    if (cls === "skip") return; // prune entire subtree
 
-    if (cls === "code") {
-      results.push({ element, kind: "code" });
-      return; // code is atomic — no nested candidates
+    if (cls === "code" || cls === "form-field") {
+      results.push({ element, kind: cls });
+      return; // atomic — no nested candidates
     }
 
     // Containers (list/table) and blocks are all recorded, then we keep

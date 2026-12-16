@@ -5,6 +5,13 @@
 
 export type Direction = "ltr" | "rtl";
 
+/**
+ * A value we may write to a `dir` attribute. "auto" defers to the browser's own
+ * bidi algorithm and is used for form fields, whose content changes live as the
+ * user types and so cannot carry a single static direction (spec §12).
+ */
+export type AppliedDirection = Direction | "auto";
+
 /** A site/global direction policy. "auto" means detect from content. */
 export type DirectionOverride = "auto" | "rtl" | "ltr";
 
@@ -66,6 +73,7 @@ export type ProcessingReason =
   | "ltr-dominant-content"
   | "user-override"
   | "code-forced-ltr"
+  | "form-auto-direction"
   | "already-correct"
   | "low-confidence"
   | "insufficient-signal"
@@ -87,7 +95,7 @@ export interface DiagnosticEvent {
   ltrCharacters: number;
   confidence: number;
   previousDirection: string | null;
-  appliedDirection: Direction | null;
+  appliedDirection: AppliedDirection | null;
   status: ProcessingStatus;
   reason: ProcessingReason;
 }
@@ -121,7 +129,7 @@ export interface ElementReport {
   reason: ProcessingReason;
   computedDirection: string;
   computedTextAlign: string;
-  appliedDirection: Direction | null;
+  appliedDirection: AppliedDirection | null;
   originalDir: string | null;
   processed: boolean;
 }
