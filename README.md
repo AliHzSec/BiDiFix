@@ -151,6 +151,11 @@ Implemented:
 - **Cross-browser builds** — Chrome and Firefox builds from one codebase,
   validated by `web-ext lint`, with GitHub Actions CI running typecheck, tests,
   both builds, and the lint on every push/PR.
+- **Spec-derived regression suite** — the detection examples and end-to-end
+  scenarios from the specification (§5–§7, §9, §13–§14, §25–§26) are encoded as
+  fixtures in `tests/fixtures/spec-examples.ts` and exercised in
+  `tests/unit/spec-scenarios.test.ts`, so the documented behaviour is pinned
+  against regressions.
 
 Planned (next phases): broader manual testing of the Firefox build on live
 pages.
