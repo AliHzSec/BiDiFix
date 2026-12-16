@@ -65,16 +65,17 @@ function createSiteRow(rule: SiteRule): HTMLDivElement {
     </div>
     <details class="row-advanced">
       <summary>Custom selector rules (JSON)</summary>
-      <textarea class="row-selectors textarea" rows="3" spellcheck="false"
-        placeholder='${SELECTOR_RULES_PLACEHOLDER}'></textarea>
+      <textarea class="row-selectors textarea" rows="3" spellcheck="false"></textarea>
       <p class="row-selectors-error" hidden></p>
     </details>`;
 
+  const selectorsField = row.querySelector(".row-selectors") as HTMLTextAreaElement;
+  selectorsField.setAttribute("placeholder", SELECTOR_RULES_PLACEHOLDER);
   (row.querySelector(".host-input") as HTMLInputElement).value = rule.host;
   (row.querySelector(".row-subdomains") as HTMLInputElement).checked = rule.includeSubdomains;
   (row.querySelector(".row-enabled") as HTMLInputElement).checked = rule.enabled;
   (row.querySelector(".row-direction") as HTMLSelectElement).value = rule.direction;
-  (row.querySelector(".row-selectors") as HTMLTextAreaElement).value =
+  selectorsField.value =
     rule.selectorRules.length > 0 ? JSON.stringify(rule.selectorRules, null, 2) : "";
 
   row.addEventListener("change", scheduleSave);
