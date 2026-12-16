@@ -1,4 +1,4 @@
-import type { Direction } from "../../shared/types";
+import type { AppliedDirection } from "../../shared/types";
 import { ATTR_APPLIED, ATTR_ORIGINAL_DIR, ORIGINAL_DIR_NONE } from "../../shared/constants";
 
 /**
@@ -16,7 +16,7 @@ import { ATTR_APPLIED, ATTR_ORIGINAL_DIR, ORIGINAL_DIR_NONE } from "../../shared
  */
 export class RestoreManager {
   /** Apply `direction`, recording the element's prior `dir` for later restore. */
-  apply(element: Element, direction: Direction): void {
+  apply(element: Element, direction: AppliedDirection): void {
     // Preserve the very first original value; don't overwrite it if we touch
     // the same element again before a restore.
     if (!element.hasAttribute(ATTR_ORIGINAL_DIR)) {

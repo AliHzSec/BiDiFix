@@ -1,5 +1,5 @@
 import { ATTR_APPLIED, ATTR_ORIGINAL_DIR, ORIGINAL_DIR_NONE } from "../../shared/constants";
-import type { Direction, ElementReport } from "../../shared/types";
+import type { AppliedDirection, ElementReport } from "../../shared/types";
 import { detectDirection, type DetectionOptions } from "../detection/direction-detector";
 import { collectOwnText } from "../dom/tree-analyzer";
 
@@ -66,7 +66,10 @@ export function buildElementReport(
     reason: detection.reason,
     computedDirection: computed.direction,
     computedTextAlign: computed.textAlign,
-    appliedDirection: applied === "rtl" || applied === "ltr" ? (applied as Direction) : null,
+    appliedDirection:
+      applied === "rtl" || applied === "ltr" || applied === "auto"
+        ? (applied as AppliedDirection)
+        : null,
     originalDir: original === null || original === ORIGINAL_DIR_NONE ? null : original,
     processed: applied !== null,
   };

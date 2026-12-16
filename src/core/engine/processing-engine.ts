@@ -1,4 +1,5 @@
 import type {
+  AppliedDirection,
   Direction,
   DiagnosticEvent,
   ProcessingReason,
@@ -105,6 +106,9 @@ export class ProcessingEngine {
           case "table":
             this.processTable(candidate.element);
             break;
+          case "form-field":
+            this.processFormField(candidate.element);
+            break;
           case "block":
             this.processBlock(candidate.element);
             break;
@@ -119,6 +123,49 @@ export class ProcessingEngine {
     // Code is forced LTR regardless of content: Persian comments or string
     // literals must never flip a code block to RTL (spec §8.2).
     this.applyDirection(element, "ltr", "code-forced-ltr", EMPTY_SUMMARY);
+  }
+
+  /**
+   * Free-text form fields (text inputs, textareas, contenteditable hosts) get
+   * `dir="auto"` rather than a detected direction: their content changes live as
+   * the user types, so there is no single static direction to detect, and
+   * `dir="auto"` lets the browser's bidi algorithm pick direction per content
+   * without us ever touching the value or caret (spec §12). A user-forced
+   * policy still wins.
+   */
+  private processFormField(element: Element): void {
+    if (this.yielded.has(element)) return;
+
+    const policy = this.ctx.config.directionPolicy;
+    const forced = policy === "rtl" || policy === "ltr";
+    const target: AppliedDirection = forced ? policy : "auto";
+    const signature = `form|${target}`;
+
+    // Nothing to do if our fix is already in place and unchanged.
+    if (this.processed.get(element) === signature && element.hasAttribute(APPLIED_ATTR)) {
+      return;
+    }
+    this.processed.set(element, signature);
+
+    if (forced) {
+      this.applyDirection(element, policy, "user-override", EMPTY_SUMMARY);
+      return;
+    }
+
+    // Respect an author-set `dir` we did not write: the page is in control.
+    if (!element.hasAttribute(APPLIED_ATTR) && element.hasAttribute("dir")) {
+      this.emit(
+        element,
+        EMPTY_SUMMARY,
+        "unchanged",
+        "already-correct",
+        null,
+        element.getAttribute("dir"),
+      );
+      return;
+    }
+
+    this.applyDirection(element, "auto", "form-auto-direction", EMPTY_SUMMARY);
   }
 
   private resolveContainer(itemTexts: string[]): ContainerResolution {
@@ -288,7 +335,7 @@ export class ProcessingEngine {
 
   private applyDirection(
     element: Element,
-    direction: Direction,
+    direction: AppliedDirection,
     reason: ProcessingReason,
     summary: DetectionSummary,
   ): void {
@@ -317,7 +364,7 @@ export class ProcessingEngine {
     summary: DetectionSummary,
     status: ProcessingStatus,
     reason: ProcessingReason,
-    applied: Direction | null,
+    applied: AppliedDirection | null,
     previous: string | null = null,
   ): void {
     const event: DiagnosticEvent = {

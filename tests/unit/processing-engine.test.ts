@@ -150,11 +150,52 @@ describe("ProcessingEngine", () => {
     expect(cells).toEqual(["g", "h"]); // logical order preserved
   });
 
-  it("skips protected editable elements and their subtree", () => {
-    document.body.innerHTML = `<div contenteditable="true"><p id="p">متن قابل ویرایش است و طولانی</p></div>`;
+  it("sets dir=auto on a contenteditable host but never descends into its subtree", () => {
+    document.body.innerHTML = `<div id="ce" contenteditable="true"><p id="p">متن قابل ویرایش است و طولانی</p></div>`;
     const { engine } = makeEngine();
     engine.processTree(document.body);
+    // Host gets dir="auto" so the browser picks direction from live content...
+    expect(document.getElementById("ce")!.getAttribute("dir")).toBe("auto");
+    // ...but we never touch anything inside the editor (caret/selection safety).
     expect(document.getElementById("p")!.hasAttribute("dir")).toBe(false);
+  });
+
+  it("sets dir=auto on a text input and textarea, and reverts cleanly", () => {
+    document.body.innerHTML = `<input id="t" type="text"><textarea id="ta"></textarea>`;
+    const { engine, restore } = makeEngine();
+    engine.processTree(document.body);
+    expect(document.getElementById("t")!.getAttribute("dir")).toBe("auto");
+    expect(document.getElementById("ta")!.getAttribute("dir")).toBe("auto");
+
+    restore.restoreAll(document.body);
+    expect(document.getElementById("t")!.hasAttribute("dir")).toBe(false);
+    expect(document.getElementById("ta")!.hasAttribute("dir")).toBe(false);
+  });
+
+  it("leaves non-text inputs and author-set field directions alone", () => {
+    document.body.innerHTML =
+      `<input id="cb" type="checkbox"><input id="dt" type="date">` +
+      `<input id="auth" type="text" dir="rtl">`;
+    const { engine } = makeEngine();
+    engine.processTree(document.body);
+    expect(document.getElementById("cb")!.hasAttribute("dir")).toBe(false);
+    expect(document.getElementById("dt")!.hasAttribute("dir")).toBe(false);
+    expect(document.getElementById("auth")!.getAttribute("dir")).toBe("rtl"); // author's value kept
+    expect(document.getElementById("auth")!.hasAttribute("data-bidifix-applied")).toBe(false);
+  });
+
+  it("detects a button's static label like any other block", () => {
+    document.body.innerHTML = `<button id="b">ارسال درخواست برای پردازش داده‌ها</button>`;
+    const { engine } = makeEngine();
+    engine.processTree(document.body);
+    expect(document.getElementById("b")!.getAttribute("dir")).toBe("rtl");
+  });
+
+  it("applies a forced policy to form fields over dir=auto", () => {
+    document.body.innerHTML = `<input id="t" type="text">`;
+    const { engine } = makeEngine("rtl");
+    engine.processTree(document.body);
+    expect(document.getElementById("t")!.getAttribute("dir")).toBe("rtl");
   });
 
   it("is reversible via the restore manager", () => {
