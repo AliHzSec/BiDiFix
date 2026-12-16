@@ -16,6 +16,8 @@ export interface EngineConfig {
   minStrongChars: number;
   /** Upper bound on candidates handled per processTree() call (spec §23). */
   maxElementsPerBatch: number;
+  /** CSS selectors whose matching elements and subtrees are skipped. */
+  excludedSelectors: string[];
 }
 
 /** Collaborators and configuration handed to the {@link ProcessingEngine}. */

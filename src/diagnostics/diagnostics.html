@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>BiDiFix — Diagnostics</title>
+    <link rel="stylesheet" href="diagnostics.css" />
+  </head>
+  <body>
+    <div class="page">
+      <header class="header">
+        <div class="brand"><span class="logo" aria-hidden="true">؏</span> BiDiFix Diagnostics</div>
+        <button class="btn btn-ghost" id="refresh" type="button">Refresh</button>
+      </header>
+
+      <section class="stats" id="stats">
+        <div class="stat"><span class="stat-value" id="s-processed">0</span>Processed</div>
+        <div class="stat"><span class="stat-value" id="s-fixed">0</span>Fixed</div>
+        <div class="stat"><span class="stat-value" id="s-unchanged">0</span>Unchanged</div>
+        <div class="stat"><span class="stat-value" id="s-skipped">0</span>Skipped</div>
+        <div class="stat"><span class="stat-value" id="s-warnings">0</span>Warnings</div>
+        <div class="stat"><span class="stat-value" id="s-errors">0</span>Errors</div>
+      </section>
+
+      <section class="report card" id="report-card" hidden>
+        <div class="card-head">
+          <h2>Reported element</h2>
+          <button class="btn btn-ghost" id="copy-report" type="button">Copy JSON</button>
+        </div>
+        <pre class="report-body" id="report-body"></pre>
+      </section>
+
+      <section class="toolbar">
+        <input
+          class="search"
+          id="search"
+          type="search"
+          placeholder="Search host, element, reason…"
+        />
+        <select class="select" id="status-filter">
+          <option value="">All statuses</option>
+          <option value="fixed">Fixed</option>
+          <option value="unchanged">Unchanged</option>
+          <option value="skipped">Skipped</option>
+          <option value="error">Error</option>
+        </select>
+        <span class="spacer"></span>
+        <button class="btn" id="export" type="button">Export JSON</button>
+        <button class="btn btn-ghost" id="copy-all" type="button">Copy all</button>
+        <button class="btn btn-danger" id="clear" type="button">Clear</button>
+      </section>
+
+      <p class="count-line" id="count-line"></p>
+
+      <table class="events">
+        <thead>
+          <tr>
+            <th>Time</th>
+            <th>Host</th>
+            <th>Element</th>
+            <th>Detected</th>
+            <th>R / L</th>
+            <th>Conf.</th>
+            <th>Status</th>
+            <th>Reason</th>
+          </tr>
+        </thead>
+        <tbody id="events-body"></tbody>
+      </table>
+      <p class="empty" id="empty" hidden>No diagnostic events recorded yet.</p>
+    </div>
+    <script src="diagnostics.js"></script>
+  </body>
+</html>

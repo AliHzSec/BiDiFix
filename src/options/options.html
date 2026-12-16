@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>BiDiFix — Settings</title>
+    <link rel="stylesheet" href="options.css" />
+  </head>
+  <body>
+    <div class="layout">
+      <aside class="nav">
+        <div class="brand"><span class="logo" aria-hidden="true">؏</span> BiDiFix</div>
+        <nav>
+          <a href="#general">General</a>
+          <a href="#detection">Detection</a>
+          <a href="#sites">Websites</a>
+          <a href="#exclusions">Exclusions</a>
+          <a href="#performance">Performance</a>
+          <a href="#diagnostics">Diagnostics</a>
+          <a href="#about">About</a>
+        </nav>
+        <span class="saved" id="saved" hidden>Saved</span>
+      </aside>
+
+      <main class="content">
+        <section id="general" class="card">
+          <h2>General</h2>
+          <div class="field">
+            <label for="opt-enabled">Enable BiDiFix</label>
+            <input type="checkbox" id="opt-enabled" />
+          </div>
+          <div class="field">
+            <label for="opt-autorun">Run automatically on page load</label>
+            <input type="checkbox" id="opt-autorun" />
+          </div>
+          <div class="field">
+            <label for="opt-default-dir">Default direction</label>
+            <select id="opt-default-dir" class="select">
+              <option value="auto">Auto (detect)</option>
+              <option value="rtl">Force RTL</option>
+              <option value="ltr">Force LTR</option>
+            </select>
+          </div>
+        </section>
+
+        <section id="detection" class="card">
+          <h2>Detection</h2>
+          <div class="field">
+            <label for="opt-override">
+              Count-override share
+              <span class="hint"
+                >How lopsided the strong-character count must be to override the leading character's
+                direction.</span
+              >
+            </label>
+            <div class="range-group">
+              <input type="range" id="opt-override" min="0.5" max="1" step="0.05" />
+              <output id="opt-override-out"></output>
+            </div>
+          </div>
+          <div class="field">
+            <label for="opt-minstrong">
+              Minimum strong characters
+              <span class="hint">Skip elements with fewer strong letters than this.</span>
+            </label>
+            <input type="number" id="opt-minstrong" class="num" min="1" max="20" step="1" />
+          </div>
+        </section>
+
+        <section id="sites" class="card">
+          <h2>Websites</h2>
+          <p class="hint">
+            Per-host rules. An exact host wins over a subdomain rule, which wins over the global
+            default.
+          </p>
+          <div id="sites-list" class="sites-list"></div>
+          <button class="btn" id="add-site" type="button">Add website rule</button>
+        </section>
+
+        <section id="exclusions" class="card">
+          <h2>Exclusions</h2>
+          <div class="field col">
+            <label for="opt-exclusions">
+              Excluded CSS selectors
+              <span class="hint"
+                >One per line. Matching elements and their subtrees are never processed. Invalid
+                selectors are ignored.</span
+              >
+            </label>
+            <textarea id="opt-exclusions" class="textarea" rows="5" spellcheck="false"></textarea>
+          </div>
+        </section>
+
+        <section id="performance" class="card">
+          <h2>Performance</h2>
+          <div class="field">
+            <label for="opt-debounce">Mutation debounce (ms)</label>
+            <input type="number" id="opt-debounce" class="num" min="0" max="2000" step="10" />
+          </div>
+          <div class="field">
+            <label for="opt-maxbatch">Max elements per batch</label>
+            <input type="number" id="opt-maxbatch" class="num" min="50" max="5000" step="50" />
+          </div>
+        </section>
+
+        <section id="diagnostics" class="card">
+          <h2>Diagnostics &amp; Privacy</h2>
+          <p class="hint">
+            All diagnostics are stored locally in your browser. Nothing is ever sent to a server.
+          </p>
+          <div class="field">
+            <label for="opt-diag-enabled">Record diagnostics</label>
+            <input type="checkbox" id="opt-diag-enabled" />
+          </div>
+          <div class="field">
+            <label for="opt-maxevents">Max retained events</label>
+            <input type="number" id="opt-maxevents" class="num" min="100" max="50000" step="100" />
+          </div>
+          <div class="field">
+            <label for="opt-retention">Retention (days)</label>
+            <input type="number" id="opt-retention" class="num" min="1" max="90" step="1" />
+          </div>
+          <div class="field">
+            <button class="btn" id="open-diagnostics" type="button">Open diagnostics</button>
+            <button class="btn btn-danger" id="clear-diagnostics" type="button">
+              Clear diagnostics data
+            </button>
+          </div>
+        </section>
+
+        <section id="about" class="card">
+          <h2>About</h2>
+          <p>BiDiFix <span id="version"></span></p>
+          <p class="hint">Intelligent correction of bidirectional (RTL/LTR) text on the web.</p>
+          <p>
+            <a
+              id="repo-link"
+              href="https://github.com/AliHzSec/BiDiFix"
+              target="_blank"
+              rel="noopener"
+              >GitHub repository</a
+            >
+            · License: MIT
+          </p>
+        </section>
+      </main>
+    </div>
+    <script src="options.js"></script>
+  </body>
+</html>

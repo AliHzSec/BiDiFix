@@ -3,11 +3,12 @@ import {
   MutationManager,
   ProcessingEngine,
   RestoreManager,
+  buildElementReport,
   buildStats,
 } from "../core";
 import { createPlatform } from "../platform/browser/browser-adapter";
 import { DEFAULT_SETTINGS, SETTINGS_KEY } from "../shared/constants";
-import type { Message, Settings, StateResponse } from "../shared/types";
+import type { DiagnosticEvent, Message, Settings, StateResponse } from "../shared/types";
 import { mergeSettings } from "../shared/utils/settings";
 import { resolveSiteConfig } from "../shared/utils/site-matcher";
 
@@ -19,11 +20,36 @@ const logger = new EventLogger(DEFAULT_SETTINGS.diagnostics);
 const restore = new RestoreManager();
 let engine: ProcessingEngine | null = null;
 let observer: MutationManager | null = null;
+let lastContextElement: Element | null = null;
 
+// --- Forward diagnostics to the background store (debounced batches) ---------
+const outbound: DiagnosticEvent[] = [];
+let flushTimer: ReturnType<typeof setTimeout> | null = null;
+
+logger.subscribe((event) => {
+  outbound.push(event);
+  if (flushTimer === null) flushTimer = setTimeout(flushDiagnostics, 800);
+});
+
+function flushDiagnostics(): void {
+  flushTimer = null;
+  if (outbound.length === 0) return;
+  const batch = outbound.splice(0, outbound.length);
+  void platform.messaging.sendToRuntime({ type: "DIAG_APPEND", events: batch }).catch(() => {
+    // The background worker may be unavailable; the events remain in this
+    // page's own logger for popup stats, so this is non-fatal.
+  });
+}
+
+// --- Processing lifecycle ----------------------------------------------------
 async function loadSettings(): Promise<void> {
   const stored = await platform.storage.get<Settings>(SETTINGS_KEY);
   settings = mergeSettings(stored);
   logger.setOptions(settings.diagnostics);
+}
+
+function detectionOptions() {
+  return { overrideShare: settings.overrideShare, minStrongChars: settings.minStrongChars };
 }
 
 function start(): void {
@@ -37,6 +63,7 @@ function start(): void {
       overrideShare: settings.overrideShare,
       minStrongChars: settings.minStrongChars,
       maxElementsPerBatch: settings.performance.maxElementsPerBatch,
+      excludedSelectors: settings.excludedSelectors,
     },
     logger,
     restore,
@@ -75,6 +102,7 @@ async function reconfigure(): Promise<void> {
   start();
 }
 
+// --- Messaging ---------------------------------------------------------------
 platform.messaging.onMessage((message) => {
   const msg = message as Message;
   switch (msg.type) {
@@ -98,6 +126,19 @@ platform.messaging.onMessage((message) => {
       stop();
       return { ok: true };
     }
+    case "REPORT_ELEMENT": {
+      if (!lastContextElement) return { ok: false };
+      const report = buildElementReport(
+        lastContextElement,
+        host,
+        location.href,
+        detectionOptions(),
+      );
+      void platform.messaging
+        .sendToRuntime({ type: "REPORT_STORE", report })
+        .catch((error) => console.error("[BiDiFix] failed to store element report", error));
+      return { ok: true };
+    }
     default:
       return undefined;
   }
@@ -107,6 +148,17 @@ platform.storage.onChanged<Settings>(SETTINGS_KEY, () => {
   void reconfigure();
 });
 
+// Track the most recently right-clicked element so the context-menu "Report
+// this element" action knows which element the user meant.
+document.addEventListener(
+  "contextmenu",
+  (event) => {
+    lastContextElement = event.target instanceof Element ? event.target : null;
+  },
+  true,
+);
+
+// --- Boot --------------------------------------------------------------------
 void (async () => {
   await loadSettings();
   if (document.readyState === "loading") {

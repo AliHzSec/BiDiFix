@@ -12,15 +12,25 @@ export interface EventLoggerOptions {
  * the content script's responsibility via the platform storage adapter — the
  * core stays free of any browser API.
  */
+export type EventListener = (event: DiagnosticEvent) => void;
+
 export class EventLogger {
   private events: DiagnosticEvent[] = [];
+  private readonly listeners = new Set<EventListener>();
 
   constructor(private options: EventLoggerOptions) {}
+
+  /** Observe each accepted event (used to forward events to a central store). */
+  subscribe(listener: EventListener): () => void {
+    this.listeners.add(listener);
+    return () => this.listeners.delete(listener);
+  }
 
   add(event: DiagnosticEvent): void {
     if (!this.options.enabled) return;
     this.events.push(event);
     this.enforceLimits();
+    for (const listener of this.listeners) listener(event);
   }
 
   getEvents(): readonly DiagnosticEvent[] {

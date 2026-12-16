@@ -54,10 +54,14 @@ async function buildManifest(browser: BrowserTarget, outDir: string): Promise<vo
   await writeFile(resolve(outDir, "manifest.json"), JSON.stringify(manifest, null, 2) + "\n");
 }
 
+const STATIC_PAGES = ["popup", "options", "diagnostics"] as const;
+
 async function copyStatic(outDir: string): Promise<void> {
-  await mkdir(resolve(outDir, "popup"), { recursive: true });
-  await cp(resolve(ROOT, "src/popup/popup.html"), resolve(outDir, "popup/popup.html"));
-  await cp(resolve(ROOT, "src/popup/popup.css"), resolve(outDir, "popup/popup.css"));
+  for (const page of STATIC_PAGES) {
+    await mkdir(resolve(outDir, page), { recursive: true });
+    await cp(resolve(ROOT, `src/${page}/${page}.html`), resolve(outDir, `${page}/${page}.html`));
+    await cp(resolve(ROOT, `src/${page}/${page}.css`), resolve(outDir, `${page}/${page}.css`));
+  }
 }
 
 async function run(): Promise<void> {
@@ -72,6 +76,8 @@ async function run(): Promise<void> {
       "content/content": resolve(ROOT, "src/content/content.ts"),
       "background/background": resolve(ROOT, "src/background/background.ts"),
       "popup/popup": resolve(ROOT, "src/popup/popup.ts"),
+      "options/options": resolve(ROOT, "src/options/options.ts"),
+      "diagnostics/diagnostics": resolve(ROOT, "src/diagnostics/diagnostics.ts"),
     },
     outdir: outDir,
     bundle: true,

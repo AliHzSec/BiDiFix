@@ -5,7 +5,11 @@
     "default_popup": "popup/popup.html",
     "default_title": "BiDiFix"
   },
-  "permissions": ["storage", "activeTab"],
+  "options_ui": {
+    "page": "options/options.html",
+    "open_in_tab": true
+  },
+  "permissions": ["storage", "activeTab", "contextMenus"],
   "host_permissions": ["<all_urls>"],
   "content_scripts": [
     {
