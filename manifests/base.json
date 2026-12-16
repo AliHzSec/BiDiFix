@@ -3,7 +3,19 @@
   "description": "Intelligent correction of bidirectional (RTL/LTR) text on the web.",
   "action": {
     "default_popup": "popup/popup.html",
-    "default_title": "BiDiFix"
+    "default_title": "BiDiFix",
+    "default_icon": {
+      "16": "icons/icon-16.png",
+      "32": "icons/icon-32.png",
+      "48": "icons/icon-48.png",
+      "128": "icons/icon-128.png"
+    }
+  },
+  "icons": {
+    "16": "icons/icon-16.png",
+    "32": "icons/icon-32.png",
+    "48": "icons/icon-48.png",
+    "128": "icons/icon-128.png"
   },
   "options_ui": {
     "page": "options/options.html",

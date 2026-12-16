@@ -61,6 +61,7 @@ npm run build          # build dist/chrome
 npm run build:firefox  # build dist/firefox
 npm run build:all      # build both
 npm run watch          # rebuild on change (chrome)
+npm run icons          # regenerate the PNG icons
 npm test               # run unit tests
 npm run typecheck      # tsc --noEmit
 npm run lint:ext       # web-ext lint of the Firefox build
@@ -107,12 +108,20 @@ Implemented:
   summary stats, search/status filter, JSON export, copy, and clear.
 - **Report this element** — right-click context menu that captures a detailed,
   DOM-grounded report and opens it in the diagnostics page.
+- **Open Shadow DOM** — the scanner descends into open shadow roots and the
+  `MutationObserver` observes them too, so web components built with Shadow DOM
+  are processed like the rest of the page (spec §16).
+- **Yields to the site** — if the page changes a `dir` we applied, the engine
+  treats the element as site-owned: it drops its own markers and never writes to
+  that element again, so it can't fight the site in a loop (spec §2.6). All
+  writes go through one chokepoint, which makes this provable.
+- **Extension icons** — generated at build time (`npm run icons`) and bundled
+  into both builds for the toolbar and extensions UI.
 - **Cross-browser builds** — Chrome and Firefox builds from one codebase,
   validated by `web-ext lint`, with GitHub Actions CI running typecheck, tests,
   both builds, and the lint on every push/PR.
 
-Planned (next phases): specialized form/component handlers, Shadow DOM
-traversal, observing site-driven `dir` changes, icons, and broader manual
+Planned (next phases): specialized form/component handlers and broader manual
 testing of the Firefox build.
 
 ## Known limitations

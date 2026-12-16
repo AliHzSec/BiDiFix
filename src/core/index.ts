@@ -22,6 +22,7 @@ export {
 export { classifyElement, type ElementClass } from "./dom/element-classifier";
 export { scanElements, type ScanCandidate, type CandidateKind } from "./dom/dom-scanner";
 export { collectOwnText } from "./dom/tree-analyzer";
+export { collectOpenShadowRoots } from "./dom/shadow-dom";
 export { MutationManager, type MutationManagerOptions } from "./dom/mutation-manager";
 
 export { ProcessingEngine } from "./engine/processing-engine";

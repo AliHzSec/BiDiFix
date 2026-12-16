@@ -192,6 +192,32 @@ describe("ProcessingEngine", () => {
     expect(document.getElementById("b")!.getAttribute("dir")).toBe("rtl");
   });
 
+  it("processes elements inside an open shadow root", () => {
+    document.body.innerHTML = `<div id="host"></div>`;
+    const shadow = document.getElementById("host")!.attachShadow({ mode: "open" });
+    shadow.innerHTML = `<p id="sp">این متن داخل شدو دام فارسی و طولانی است</p>`;
+    const { engine } = makeEngine();
+    engine.processTree(document.body);
+    expect(shadow.querySelector("p")!.getAttribute("dir")).toBe("rtl");
+  });
+
+  it("yields when the site overrides a dir we applied, and never fights back", () => {
+    document.body.innerHTML = `<p id="a">این یک پاراگراف فارسی طولانی است</p>`;
+    const { engine } = makeEngine();
+    engine.processTree(document.body);
+    const p = document.getElementById("a")!;
+    expect(p.getAttribute("dir")).toBe("rtl");
+
+    // The site changes the direction after us, then the content changes (which
+    // would otherwise trigger a re-apply).
+    p.setAttribute("dir", "ltr");
+    p.textContent = "این یک پاراگراف فارسی کاملا متفاوت و جدید است";
+    engine.processTree(document.body);
+
+    expect(p.getAttribute("dir")).toBe("ltr"); // site's value preserved
+    expect(p.hasAttribute("data-bidifix-applied")).toBe(false); // we relinquished
+  });
+
   it("produces summary stats", () => {
     document.body.innerHTML = `<p>سلام دنیا این یک آزمایش است</p><p>Hello world here</p>`;
     const { engine, logger } = makeEngine();

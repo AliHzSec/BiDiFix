@@ -62,6 +62,7 @@ async function copyStatic(outDir: string): Promise<void> {
     await cp(resolve(ROOT, `src/${page}/${page}.html`), resolve(outDir, `${page}/${page}.html`));
     await cp(resolve(ROOT, `src/${page}/${page}.css`), resolve(outDir, `${page}/${page}.css`));
   }
+  await cp(resolve(ROOT, "icons"), resolve(outDir, "icons"), { recursive: true });
 }
 
 async function run(): Promise<void> {

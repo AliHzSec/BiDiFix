@@ -71,6 +71,8 @@ export class ProcessingEngine {
    * marker sides — spec §9).
    */
   private readonly governed = new WeakSet<Element>();
+  /** Elements the site has taken over (changed our `dir`); we stop touching them. */
+  private readonly yielded = new WeakSet<Element>();
   private readonly excludedSelectors: string[];
 
   constructor(private readonly ctx: ProcessingContext) {
@@ -216,6 +218,9 @@ export class ProcessingEngine {
   }
 
   private processBlock(element: Element): void {
+    // The site owns this element now (see applyDirection) — leave it alone.
+    if (this.yielded.has(element)) return;
+
     // Items of a resolved list inherit the list's direction; do not give them
     // their own `dir` (that would shift this item's marker out of line).
     if (this.governed.has(element)) {
@@ -287,6 +292,17 @@ export class ProcessingEngine {
     reason: ProcessingReason,
     summary: DetectionSummary,
   ): void {
+    // Respect the site: if it changed a `dir` we applied, yield permanently and
+    // never overwrite its value (spec §2.6). This is the single write chokepoint,
+    // so checking here guarantees we never fight the site.
+    if (this.yielded.has(element)) return;
+    if (this.ctx.restore.isForeignOverride(element)) {
+      this.ctx.restore.relinquish(element);
+      this.yielded.add(element);
+      this.emit(element, summary, "skipped", "user-override", null, element.getAttribute("dir"));
+      return;
+    }
+
     const previous = element.getAttribute("dir");
     if (previous === direction) {
       this.emit(element, summary, "unchanged", "already-correct", null, previous);

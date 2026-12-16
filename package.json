@@ -13,6 +13,7 @@
     "build:chrome": "node scripts/build.ts --browser=chrome",
     "build:firefox": "node scripts/build.ts --browser=firefox",
     "build:all": "npm run build:chrome && npm run build:firefox",
+    "icons": "node scripts/generate-icons.ts",
     "watch": "node scripts/build.ts --browser=chrome --watch",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
