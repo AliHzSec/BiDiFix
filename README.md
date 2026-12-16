@@ -111,6 +111,9 @@ Implemented:
 - **Open Shadow DOM** — the scanner descends into open shadow roots and the
   `MutationObserver` observes them too, so web components built with Shadow DOM
   are processed like the rest of the page (spec §16).
+- **Same-origin iframes** — the content script runs in every same-origin frame
+  (`all_frames`), including `srcdoc` and `about:blank` frames
+  (`match_about_blank`), each processing its own document (spec §16).
 - **Yields to the site** — if the page changes a `dir` we applied, the engine
   treats the element as site-owned: it drops its own markers and never writes to
   that element again, so it can't fight the site in a loop (spec §2.6). All
