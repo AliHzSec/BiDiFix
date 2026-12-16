@@ -23,6 +23,11 @@ const ui = {
   override: el<HTMLInputElement>("opt-override"),
   overrideOut: el<HTMLOutputElement>("opt-override-out"),
   minStrong: el<HTMLInputElement>("opt-minstrong"),
+  resolveLists: el<HTMLInputElement>("opt-resolve-lists"),
+  resolveTables: el<HTMLInputElement>("opt-resolve-tables"),
+  shadowDom: el<HTMLInputElement>("opt-shadow-dom"),
+  iframes: el<HTMLInputElement>("opt-iframes"),
+  visualDebug: el<HTMLInputElement>("opt-visual-debug"),
   sitesList: el<HTMLDivElement>("sites-list"),
   addSite: el<HTMLButtonElement>("add-site"),
   exclusions: el<HTMLTextAreaElement>("opt-exclusions"),
@@ -140,6 +145,15 @@ function collect(): Settings {
       .split("\n")
       .map((line) => line.trim())
       .filter((line) => line.length > 0),
+    layout: {
+      resolveLists: ui.resolveLists.checked,
+      resolveTables: ui.resolveTables.checked,
+    },
+    advanced: {
+      shadowDom: ui.shadowDom.checked,
+      iframes: ui.iframes.checked,
+      visualDebug: ui.visualDebug.checked,
+    },
     diagnostics: {
       ...settings.diagnostics,
       enabled: ui.diagEnabled.checked,
@@ -176,6 +190,11 @@ function render(): void {
   ui.override.value = String(settings.overrideShare);
   ui.overrideOut.value = settings.overrideShare.toFixed(2);
   ui.minStrong.value = String(settings.minStrongChars);
+  ui.resolveLists.checked = settings.layout.resolveLists;
+  ui.resolveTables.checked = settings.layout.resolveTables;
+  ui.shadowDom.checked = settings.advanced.shadowDom;
+  ui.iframes.checked = settings.advanced.iframes;
+  ui.visualDebug.checked = settings.advanced.visualDebug;
   renderSites(settings.siteRules);
   ui.exclusions.value = settings.excludedSelectors.join("\n");
   ui.debounce.value = String(settings.performance.debounceMs);

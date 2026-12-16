@@ -114,7 +114,10 @@ export class ProcessingEngine {
     const shouldSkip =
       this.excludedSelectors.length > 0 ? (el: Element) => this.isExcluded(el) : undefined;
     let inSlice = 0;
-    for (const candidate of scanElements(root, shouldSkip)) {
+    for (const candidate of scanElements(root, {
+      shouldSkip,
+      includeShadow: this.ctx.config.includeShadowDom,
+    })) {
       this.handleCandidate(candidate);
       if (++inSlice >= limit) {
         yield inSlice;
@@ -146,10 +149,12 @@ export class ProcessingEngine {
           this.processCode(candidate.element);
           break;
         case "list":
-          this.processList(candidate.element);
+          // When list resolution is off, fall through: the <li> blocks are
+          // scanned as independent candidates and detected on their own.
+          if (this.ctx.config.resolveLists) this.processList(candidate.element);
           break;
         case "table":
-          this.processTable(candidate.element);
+          if (this.ctx.config.resolveTables) this.processTable(candidate.element);
           break;
         case "form-field":
           this.processFormField(candidate.element);

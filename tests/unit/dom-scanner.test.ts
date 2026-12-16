@@ -11,11 +11,21 @@ describe("scanElements", () => {
 
   it("prunes skipped subtrees and respects shouldSkip", () => {
     document.body.innerHTML = `<p id="keep">a</p><div id="drop"><p>x</p></div><script>1</script>`;
-    const kinds = [...scanElements(document.body, (el) => el.id === "drop")].map(
+    const kinds = [...scanElements(document.body, { shouldSkip: (el) => el.id === "drop" })].map(
       (c) => c.element.id || c.element.tagName,
     );
     // #drop (and its child) pruned by shouldSkip; <script> pruned as skip.
     expect(kinds).toEqual(["keep"]);
+  });
+
+  it("skips shadow roots when includeShadow is false", () => {
+    document.body.innerHTML = `<div id="host"></div>`;
+    const shadow = document.getElementById("host")!.attachShadow({ mode: "open" });
+    shadow.innerHTML = `<p>inside</p>`;
+    const withShadow = [...scanElements(document.body, { includeShadow: true })];
+    const without = [...scanElements(document.body, { includeShadow: false })];
+    expect(withShadow.some((c) => c.element.tagName === "P")).toBe(true);
+    expect(without.some((c) => c.element.tagName === "P")).toBe(false);
   });
 
   it("is lazy — pulling one candidate does not require walking the whole tree", () => {

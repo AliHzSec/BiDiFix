@@ -20,6 +20,12 @@ export interface EngineConfig {
   excludedSelectors: string[];
   /** Optional per-selector direction overrides for this host (spec §18). */
   selectorRules: SelectorRule[];
+  /** Resolve list direction from items collectively; else treat items as blocks. */
+  resolveLists: boolean;
+  /** Resolve table column direction from cells; else treat cells as blocks. */
+  resolveTables: boolean;
+  /** Descend into open shadow roots while scanning (spec §16). */
+  includeShadowDom: boolean;
 }
 
 /** Collaborators and configuration handed to the {@link ProcessingEngine}. */

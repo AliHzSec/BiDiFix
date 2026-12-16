@@ -115,8 +115,10 @@ Implemented:
 - Content script with a debounced `MutationObserver`; service worker.
 - **Popup** — global/host toggles, direction override, live stats,
   reprocess/restore, links to settings and diagnostics.
-- **Options page** — general, detection, websites (per-host rule editor),
-  exclusions, performance, diagnostics, and privacy settings, with auto-save.
+- **Options page** — general, detection, layout (list/table resolution),
+  websites (per-host rule + custom-selector editor), exclusions, performance,
+  diagnostics/privacy, advanced (Shadow DOM, iframes, visual debug), and about
+  (version, changelog, credits), with auto-save.
 - **Diagnostics page** — persistent, background-aggregated event store with
   summary stats, search/status filter, JSON export, copy, and clear.
 - **Report this element** — right-click context menu that captures a detailed,

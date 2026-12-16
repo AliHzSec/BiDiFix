@@ -48,6 +48,22 @@ export interface DiagnosticsSettings {
   retentionDays: number;
 }
 
+export interface LayoutSettings {
+  /** Resolve a list's direction from its items as a whole (spec §9). */
+  resolveLists: boolean;
+  /** Resolve a table's column direction from its cells (spec §10). */
+  resolveTables: boolean;
+}
+
+export interface AdvancedSettings {
+  /** Traverse and observe open shadow roots (spec §16). */
+  shadowDom: boolean;
+  /** Process same-origin child frames (spec §16). */
+  iframes: boolean;
+  /** Visually outline elements the extension has modified (spec §20 debug). */
+  visualDebug: boolean;
+}
+
 export interface PerformanceSettings {
   /** Debounce window for batching DOM mutations. */
   debounceMs: number;
@@ -76,6 +92,8 @@ export interface Settings {
   siteRules: SiteRule[];
   /** CSS selectors whose matching elements (and subtrees) are never processed. */
   excludedSelectors: string[];
+  layout: LayoutSettings;
+  advanced: AdvancedSettings;
   diagnostics: DiagnosticsSettings;
   performance: PerformanceSettings;
 }
