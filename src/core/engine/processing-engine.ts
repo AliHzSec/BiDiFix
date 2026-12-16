@@ -13,7 +13,7 @@ import {
 } from "../detection/context-resolver";
 import { detectDirection } from "../detection/direction-detector";
 import { getInheritedDirection } from "../detection/direction-context";
-import { scanElements } from "../dom/dom-scanner";
+import { scanElements, type ScanCandidate } from "../dom/dom-scanner";
 import { collectOwnText } from "../dom/tree-analyzer";
 import type { ProcessingContext } from "./processing-context";
 
@@ -84,38 +84,59 @@ export class ProcessingEngine {
     return this.excludedSelectors.some((selector) => element.matches(selector));
   }
 
-  /** Scan `root` and process every block/code candidate under it. */
+  /** Scan `root` and process every candidate under it, in one synchronous pass. */
   processTree(root: Element): void {
-    let budget = this.ctx.config.maxElementsPerBatch;
+    // Drain the chunked generator fully; callers that must not block the main
+    // thread use processInChunks directly and yield between slices instead.
+    for (const _ of this.processInChunks(root)) void _;
+  }
+
+  /**
+   * Lazily process candidates under `root`, pausing after every `chunkSize`
+   * elements so a caller can yield to the browser (e.g. via requestIdleCallback)
+   * and keep the main thread responsive on large pages. Yields the number of
+   * elements handled in each slice. Unlike a hard cap, nothing is dropped: the
+   * whole tree is processed, just spread across slices (spec §15, §23).
+   */
+  *processInChunks(
+    root: Element,
+    chunkSize: number = this.ctx.config.maxElementsPerBatch,
+  ): Generator<number> {
+    const limit = chunkSize > 0 ? chunkSize : Number.POSITIVE_INFINITY;
     const shouldSkip =
       this.excludedSelectors.length > 0 ? (el: Element) => this.isExcluded(el) : undefined;
+    let inSlice = 0;
     for (const candidate of scanElements(root, shouldSkip)) {
-      if (budget <= 0) {
-        this.emit(candidate.element, EMPTY_SUMMARY, "skipped", "processing-limit-reached", null);
-        break;
+      this.handleCandidate(candidate);
+      if (++inSlice >= limit) {
+        yield inSlice;
+        inSlice = 0;
       }
-      budget -= 1;
-      try {
-        switch (candidate.kind) {
-          case "code":
-            this.processCode(candidate.element);
-            break;
-          case "list":
-            this.processList(candidate.element);
-            break;
-          case "table":
-            this.processTable(candidate.element);
-            break;
-          case "form-field":
-            this.processFormField(candidate.element);
-            break;
-          case "block":
-            this.processBlock(candidate.element);
-            break;
-        }
-      } catch (error) {
-        this.emitError(candidate.element, error);
+    }
+    if (inSlice > 0) yield inSlice;
+  }
+
+  private handleCandidate(candidate: ScanCandidate): void {
+    try {
+      switch (candidate.kind) {
+        case "code":
+          this.processCode(candidate.element);
+          break;
+        case "list":
+          this.processList(candidate.element);
+          break;
+        case "table":
+          this.processTable(candidate.element);
+          break;
+        case "form-field":
+          this.processFormField(candidate.element);
+          break;
+        case "block":
+          this.processBlock(candidate.element);
+          break;
       }
+    } catch (error) {
+      this.emitError(candidate.element, error);
     }
   }
 

@@ -259,6 +259,35 @@ describe("ProcessingEngine", () => {
     expect(p.hasAttribute("data-bidifix-applied")).toBe(false); // we relinquished
   });
 
+  it("processInChunks processes everything in bounded slices (no silent drop)", () => {
+    const n = 7;
+    document.body.innerHTML = Array.from(
+      { length: n },
+      (_, i) => `<p id="p${i}">این یک پاراگراف فارسی شماره ${i} است</p>`,
+    ).join("");
+    const { engine } = makeEngine();
+
+    const slices = [...engine.processInChunks(document.body, 3)];
+
+    expect(slices).toEqual([3, 3, 1]); // sliced, and sums to all 7
+    for (let i = 0; i < n; i++) {
+      expect(document.getElementById(`p${i}`)!.getAttribute("dir")).toBe("rtl");
+    }
+  });
+
+  it("processTree processes the whole page regardless of slice size", () => {
+    const n = 12;
+    document.body.innerHTML = Array.from(
+      { length: n },
+      (_, i) => `<p id="q${i}">این یک پاراگراف فارسی طولانی شماره ${i} است</p>`,
+    ).join("");
+    const { engine } = makeEngine();
+    engine.processTree(document.body);
+    for (let i = 0; i < n; i++) {
+      expect(document.getElementById(`q${i}`)!.getAttribute("dir")).toBe("rtl");
+    }
+  });
+
   it("produces summary stats", () => {
     document.body.innerHTML = `<p>سلام دنیا این یک آزمایش است</p><p>Hello world here</p>`;
     const { engine, logger } = makeEngine();

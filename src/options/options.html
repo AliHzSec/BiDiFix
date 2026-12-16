@@ -98,8 +98,12 @@
             <input type="number" id="opt-debounce" class="num" min="0" max="2000" step="10" />
           </div>
           <div class="field">
-            <label for="opt-maxbatch">Max elements per batch</label>
+            <label for="opt-maxbatch">Elements per time slice</label>
             <input type="number" id="opt-maxbatch" class="num" min="50" max="5000" step="50" />
+            <p class="hint">
+              How many elements are processed before yielding to the browser. Lower keeps the page
+              more responsive on large documents; the whole page is still processed.
+            </p>
           </div>
         </section>
 

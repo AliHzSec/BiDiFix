@@ -40,7 +40,11 @@ export interface DiagnosticsSettings {
 export interface PerformanceSettings {
   /** Debounce window for batching DOM mutations. */
   debounceMs: number;
-  /** Upper bound on elements processed per batch. */
+  /**
+   * Number of elements processed per time slice before yielding to the browser.
+   * It bounds the length of each task (keeping the page responsive), not the
+   * total work — the whole page is still processed, just across several slices.
+   */
   maxElementsPerBatch: number;
 }
 
