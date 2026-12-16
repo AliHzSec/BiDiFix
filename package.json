@@ -1,6 +1,6 @@
 {
   "name": "bidifix",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "description": "Cross-browser extension for intelligent correction of bidirectional (RTL/LTR) text on the web.",
   "type": "module",
   "private": true,
@@ -13,6 +13,8 @@
     "build:chrome": "node scripts/build.ts --browser=chrome",
     "build:firefox": "node scripts/build.ts --browser=firefox",
     "build:all": "npm run build:chrome && npm run build:firefox",
+    "build:release": "node scripts/build.ts --browser=chrome --minify && node scripts/build.ts --browser=firefox --minify",
+    "package": "npm run build:release && node scripts/package.ts",
     "icons": "node scripts/generate-icons.ts",
     "watch": "node scripts/build.ts --browser=chrome --watch",
     "typecheck": "tsc --noEmit",

@@ -65,7 +65,18 @@ npm run icons          # regenerate the PNG icons
 npm test               # run unit tests
 npm run typecheck      # tsc --noEmit
 npm run lint:ext       # web-ext lint of the Firefox build
+npm run build:release  # minified, source-map-free build of both targets
+npm run package        # build:release + store-ready ZIPs in dist/artifacts
 ```
+
+### Packaging a release
+
+`npm run package` produces `dist/artifacts/bidifix-chrome-v<version>.zip` and
+`dist/artifacts/bidifix-firefox-v<version>.zip`, each with `manifest.json` at the
+archive root. The Chrome ZIP uploads to the Chrome Web Store; the Firefox ZIP
+uploads to AMO. The build is reproducible from source with `npm ci` followed by
+`npm run build:release` (Node 23.6+), which AMO reviewers can run to verify the
+minified artifacts.
 
 CI (GitHub Actions) runs typecheck, tests, both builds, and the Firefox lint on
 every push and pull request to `master`.
