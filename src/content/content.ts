@@ -80,6 +80,39 @@ function start(): void {
   );
   observer.observe(document.body ?? document.documentElement);
   enqueueScan(document.documentElement);
+  logInaccessibleFrames();
+}
+
+/**
+ * Record a diagnostic for each iframe this frame cannot reach into (cross-origin
+ * restriction). Same-origin frames run their own content script and process
+ * themselves, so they need no logging here (spec §16: "Logging of diagnostics
+ * in cases where access is not possible").
+ */
+function logInaccessibleFrames(): void {
+  for (const frame of Array.from(document.querySelectorAll("iframe"))) {
+    let accessible = false;
+    try {
+      accessible = frame.contentDocument !== null;
+    } catch {
+      accessible = false; // SecurityError on cross-origin access
+    }
+    if (!accessible) {
+      logger.add({
+        timestamp: new Date().toISOString(),
+        host,
+        element: frame.src ? `iframe[${frame.src}]` : "iframe",
+        directionDetected: "neutral",
+        rtlCharacters: 0,
+        ltrCharacters: 0,
+        confidence: 0,
+        previousDirection: null,
+        appliedDirection: null,
+        status: "skipped",
+        reason: "unsupported-frame",
+      });
+    }
+  }
 }
 
 // --- Idle-scheduled, time-sliced scanning ------------------------------------
@@ -185,6 +218,7 @@ platform.messaging.onMessage((message) => {
         host,
         location.href,
         detectionOptions(),
+        window.top === window.self,
       );
       void platform.messaging
         .sendToRuntime({ type: "REPORT_STORE", report })
