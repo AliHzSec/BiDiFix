@@ -1,5 +1,31 @@
 import { DEFAULT_SETTINGS } from "../constants";
-import type { DirectionOverride, Settings, SiteRule } from "../types";
+import type { DirectionOverride, SelectorRule, Settings, SiteRule } from "../types";
+
+const DIRECTIONS: ReadonlySet<DirectionOverride> = new Set(["auto", "rtl", "ltr"]);
+
+export function normalizeSelectorRules(value: unknown): SelectorRule[] {
+  if (!Array.isArray(value)) return [];
+  return value.flatMap((entry): SelectorRule[] => {
+    if (typeof entry !== "object" || entry === null) return [];
+    const { selector, direction } = entry as Record<string, unknown>;
+    if (typeof selector !== "string" || selector.trim().length === 0) return [];
+    if (typeof direction !== "string" || !DIRECTIONS.has(direction as DirectionOverride)) return [];
+    return [{ selector: selector.trim(), direction: direction as DirectionOverride }];
+  });
+}
+
+/** Coerce a possibly-legacy stored rule into a complete, valid SiteRule. */
+function normalizeSiteRule(rule: Partial<SiteRule>): SiteRule {
+  return {
+    host: typeof rule.host === "string" ? rule.host : "",
+    includeSubdomains: rule.includeSubdomains === true,
+    enabled: rule.enabled !== false,
+    direction: DIRECTIONS.has(rule.direction as DirectionOverride)
+      ? (rule.direction as DirectionOverride)
+      : "auto",
+    selectorRules: normalizeSelectorRules(rule.selectorRules),
+  };
+}
 
 /** Merge persisted (possibly partial/legacy) settings over the defaults. */
 export function mergeSettings(stored: Partial<Settings> | undefined): Settings {
@@ -9,7 +35,7 @@ export function mergeSettings(stored: Partial<Settings> | undefined): Settings {
     ...stored,
     diagnostics: { ...DEFAULT_SETTINGS.diagnostics, ...stored.diagnostics },
     performance: { ...DEFAULT_SETTINGS.performance, ...stored.performance },
-    siteRules: Array.isArray(stored.siteRules) ? stored.siteRules : [],
+    siteRules: Array.isArray(stored.siteRules) ? stored.siteRules.map(normalizeSiteRule) : [],
     excludedSelectors: Array.isArray(stored.excludedSelectors) ? stored.excludedSelectors : [],
   };
 }
@@ -28,7 +54,13 @@ export function upsertSiteRule(
   const base: SiteRule =
     index >= 0
       ? rules[index]!
-      : { host, includeSubdomains: false, enabled: settings.enabled, direction: "auto" };
+      : {
+          host,
+          includeSubdomains: false,
+          enabled: settings.enabled,
+          direction: "auto",
+          selectorRules: [],
+        };
   const updated: SiteRule = { ...base, ...patch };
   if (index >= 0) rules[index] = updated;
   else rules.push(updated);

@@ -1,7 +1,7 @@
 import { createPlatform, getExtensionApi } from "../platform/browser/browser-adapter";
 import { SETTINGS_KEY } from "../shared/constants";
-import type { DirectionOverride, Settings, SiteRule } from "../shared/types";
-import { mergeSettings } from "../shared/utils/settings";
+import type { DirectionOverride, SelectorRule, Settings, SiteRule } from "../shared/types";
+import { mergeSettings, normalizeSelectorRules } from "../shared/utils/settings";
 
 const platform = createPlatform();
 const api = getExtensionApi();
@@ -41,24 +41,36 @@ let settings: Settings;
 let saveTimer: ReturnType<typeof setTimeout> | null = null;
 let savedFlashTimer: ReturnType<typeof setTimeout> | null = null;
 
+const SELECTOR_RULES_PLACEHOLDER = '[{ "selector": ".article", "direction": "rtl" }]';
+
 function createSiteRow(rule: SiteRule): HTMLDivElement {
   const row = document.createElement("div");
   row.className = "site-row";
   row.innerHTML = `
-    <input class="host-input" type="text" placeholder="example.com" />
-    <label class="col-label"><input type="checkbox" class="row-subdomains" /> subdomains</label>
-    <label class="col-label"><input type="checkbox" class="row-enabled" /> enabled</label>
-    <select class="select row-direction">
-      <option value="auto">Auto</option>
-      <option value="rtl">Force RTL</option>
-      <option value="ltr">Force LTR</option>
-    </select>
-    <button class="icon-btn row-remove" type="button" title="Remove">✕</button>`;
+    <div class="site-row-main">
+      <input class="host-input" type="text" placeholder="example.com" />
+      <label class="col-label"><input type="checkbox" class="row-subdomains" /> subdomains</label>
+      <label class="col-label"><input type="checkbox" class="row-enabled" /> enabled</label>
+      <select class="select row-direction">
+        <option value="auto">Auto</option>
+        <option value="rtl">Force RTL</option>
+        <option value="ltr">Force LTR</option>
+      </select>
+      <button class="icon-btn row-remove" type="button" title="Remove">✕</button>
+    </div>
+    <details class="row-advanced">
+      <summary>Custom selector rules (JSON)</summary>
+      <textarea class="row-selectors textarea" rows="3" spellcheck="false"
+        placeholder='${SELECTOR_RULES_PLACEHOLDER}'></textarea>
+      <p class="row-selectors-error" hidden></p>
+    </details>`;
 
   (row.querySelector(".host-input") as HTMLInputElement).value = rule.host;
   (row.querySelector(".row-subdomains") as HTMLInputElement).checked = rule.includeSubdomains;
   (row.querySelector(".row-enabled") as HTMLInputElement).checked = rule.enabled;
   (row.querySelector(".row-direction") as HTMLSelectElement).value = rule.direction;
+  (row.querySelector(".row-selectors") as HTMLTextAreaElement).value =
+    rule.selectorRules.length > 0 ? JSON.stringify(rule.selectorRules, null, 2) : "";
 
   row.addEventListener("change", scheduleSave);
   row.addEventListener("input", scheduleSave);
@@ -69,19 +81,49 @@ function createSiteRow(rule: SiteRule): HTMLDivElement {
   return row;
 }
 
+/**
+ * Parse a site row's custom-rules textarea. Invalid JSON keeps the previously
+ * saved rules for that host and surfaces an inline error rather than discarding
+ * the user's work.
+ */
+function parseSelectorRules(row: HTMLElement, host: string): SelectorRule[] {
+  const field = row.querySelector(".row-selectors") as HTMLTextAreaElement;
+  const errorEl = row.querySelector(".row-selectors-error") as HTMLParagraphElement;
+  const raw = field.value.trim();
+  if (raw === "") {
+    errorEl.hidden = true;
+    return [];
+  }
+  try {
+    const rules = normalizeSelectorRules(JSON.parse(raw));
+    errorEl.hidden = true;
+    return rules;
+  } catch {
+    errorEl.textContent = "Invalid JSON — keeping the previously saved rules.";
+    errorEl.hidden = false;
+    return settings.siteRules.find((r) => r.host.toLowerCase() === host)?.selectorRules ?? [];
+  }
+}
+
 function renderSites(rules: SiteRule[]): void {
   ui.sitesList.replaceChildren(...rules.map(createSiteRow));
 }
 
 function collectSites(): SiteRule[] {
   return Array.from(ui.sitesList.querySelectorAll<HTMLDivElement>(".site-row"))
-    .map((row) => ({
-      host: (row.querySelector(".host-input") as HTMLInputElement).value.trim().toLowerCase(),
-      includeSubdomains: (row.querySelector(".row-subdomains") as HTMLInputElement).checked,
-      enabled: (row.querySelector(".row-enabled") as HTMLInputElement).checked,
-      direction: (row.querySelector(".row-direction") as HTMLSelectElement)
-        .value as DirectionOverride,
-    }))
+    .map((row) => {
+      const host = (row.querySelector(".host-input") as HTMLInputElement).value
+        .trim()
+        .toLowerCase();
+      return {
+        host,
+        includeSubdomains: (row.querySelector(".row-subdomains") as HTMLInputElement).checked,
+        enabled: (row.querySelector(".row-enabled") as HTMLInputElement).checked,
+        direction: (row.querySelector(".row-direction") as HTMLSelectElement)
+          .value as DirectionOverride,
+        selectorRules: parseSelectorRules(row, host),
+      };
+    })
     .filter((rule) => rule.host.length > 0);
 }
 
@@ -188,7 +230,13 @@ async function init(): Promise<void> {
 
   ui.addSite.addEventListener("click", () => {
     ui.sitesList.appendChild(
-      createSiteRow({ host: "", includeSubdomains: false, enabled: true, direction: "auto" }),
+      createSiteRow({
+        host: "",
+        includeSubdomains: false,
+        enabled: true,
+        direction: "auto",
+        selectorRules: [],
+      }),
     );
   });
 

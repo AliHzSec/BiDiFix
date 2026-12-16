@@ -27,6 +27,11 @@ export { MutationManager, type MutationManagerOptions } from "./dom/mutation-man
 
 export { ProcessingEngine } from "./engine/processing-engine";
 export { type EngineConfig, type ProcessingContext } from "./engine/processing-context";
+export {
+  compileSelectorRules,
+  matchSelectorRules,
+  type CompiledSelectorRule,
+} from "./engine/rule-engine";
 
 export {
   EventLogger,

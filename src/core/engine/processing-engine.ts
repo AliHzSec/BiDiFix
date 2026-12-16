@@ -16,6 +16,7 @@ import { getInheritedDirection } from "../detection/direction-context";
 import { scanElements, type ScanCandidate } from "../dom/dom-scanner";
 import { collectOwnText } from "../dom/tree-analyzer";
 import type { ProcessingContext } from "./processing-context";
+import { compileSelectorRules, matchSelectorRules, type CompiledSelectorRule } from "./rule-engine";
 
 const APPLIED_ATTR = "data-bidifix-applied";
 
@@ -74,10 +75,15 @@ export class ProcessingEngine {
   private readonly governed = new WeakSet<Element>();
   /** Elements the site has taken over (changed our `dir`); we stop touching them. */
   private readonly yielded = new WeakSet<Element>();
+  /** Elements whose direction a custom selector rule has forced this pass. */
+  private readonly selectorForced = new WeakSet<Element>();
   private readonly excludedSelectors: string[];
+  private readonly compiledSelectorRules: CompiledSelectorRule[];
 
   constructor(private readonly ctx: ProcessingContext) {
     this.excludedSelectors = keepValidSelectors(ctx.config.excludedSelectors);
+    const probe = typeof document !== "undefined" ? document.createElement("div") : null;
+    this.compiledSelectorRules = compileSelectorRules(ctx.config.selectorRules, probe);
   }
 
   private isExcluded(element: Element): boolean {
@@ -103,6 +109,8 @@ export class ProcessingEngine {
     chunkSize: number = this.ctx.config.maxElementsPerBatch,
   ): Generator<number> {
     const limit = chunkSize > 0 ? chunkSize : Number.POSITIVE_INFINITY;
+    // Custom selector rules win over detection, so apply them before scanning.
+    this.applySelectorRules(root);
     const shouldSkip =
       this.excludedSelectors.length > 0 ? (el: Element) => this.isExcluded(el) : undefined;
     let inSlice = 0;
@@ -116,7 +124,22 @@ export class ProcessingEngine {
     if (inSlice > 0) yield inSlice;
   }
 
+  /**
+   * Force the direction of elements matching a custom selector rule (spec §18).
+   * These win over content detection, so handleCandidate skips them afterwards.
+   */
+  private applySelectorRules(root: Element): void {
+    if (this.compiledSelectorRules.length === 0) return;
+    for (const [element, direction] of matchSelectorRules(root, this.compiledSelectorRules)) {
+      if (this.isExcluded(element)) continue;
+      this.selectorForced.add(element);
+      this.applyDirection(element, direction, "user-override", EMPTY_SUMMARY);
+    }
+  }
+
   private handleCandidate(candidate: ScanCandidate): void {
+    // A custom selector rule already forced this element's direction.
+    if (this.selectorForced.has(candidate.element)) return;
     try {
       switch (candidate.kind) {
         case "code":

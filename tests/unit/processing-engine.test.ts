@@ -4,9 +4,13 @@ import { EventLogger } from "../../src/core/diagnostics/event-logger";
 import { ProcessingEngine } from "../../src/core/engine/processing-engine";
 import { RestoreManager } from "../../src/core/restoration/restore-manager";
 import { DEFAULT_SETTINGS } from "../../src/shared/constants";
-import type { DirectionOverride } from "../../src/shared/types";
+import type { DirectionOverride, SelectorRule } from "../../src/shared/types";
 
-function makeEngine(policy: DirectionOverride = "auto", excludedSelectors: string[] = []) {
+function makeEngine(
+  policy: DirectionOverride = "auto",
+  excludedSelectors: string[] = [],
+  selectorRules: SelectorRule[] = [],
+) {
   const logger = new EventLogger(DEFAULT_SETTINGS.diagnostics);
   const restore = new RestoreManager();
   const engine = new ProcessingEngine({
@@ -17,6 +21,7 @@ function makeEngine(policy: DirectionOverride = "auto", excludedSelectors: strin
       minStrongChars: 1,
       maxElementsPerBatch: 1000,
       excludedSelectors,
+      selectorRules,
     },
     logger,
     restore,
@@ -286,6 +291,27 @@ describe("ProcessingEngine", () => {
     for (let i = 0; i < n; i++) {
       expect(document.getElementById(`q${i}`)!.getAttribute("dir")).toBe("rtl");
     }
+  });
+
+  it("forces direction from a custom selector rule, overriding detection", () => {
+    // English content that detection would leave LTR; the rule forces rtl.
+    document.body.innerHTML = `<div class="article">Hello world this is english text here</div>`;
+    const { engine } = makeEngine("auto", [], [{ selector: ".article", direction: "rtl" }]);
+    engine.processTree(document.body);
+    const el = document.getElementById("article") ?? document.querySelector(".article")!;
+    expect(el.getAttribute("dir")).toBe("rtl");
+    expect(el.getAttribute("data-bidifix-applied")).toBe("rtl");
+  });
+
+  it("ignores a custom selector rule on an excluded element", () => {
+    document.body.innerHTML = `<div class="article">Hello world this is english text here</div>`;
+    const { engine } = makeEngine(
+      "auto",
+      [".article"],
+      [{ selector: ".article", direction: "rtl" }],
+    );
+    engine.processTree(document.body);
+    expect(document.querySelector(".article")!.hasAttribute("dir")).toBe(false);
   });
 
   it("produces summary stats", () => {

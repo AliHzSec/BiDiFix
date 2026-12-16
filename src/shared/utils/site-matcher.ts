@@ -1,8 +1,9 @@
-import type { DirectionOverride, Settings, SiteRule } from "../types";
+import type { DirectionOverride, SelectorRule, Settings, SiteRule } from "../types";
 
 export interface ResolvedSiteConfig {
   enabled: boolean;
   direction: DirectionOverride;
+  selectorRules: SelectorRule[];
 }
 
 /**
@@ -32,7 +33,11 @@ export function resolveSiteConfig(settings: Settings, host: string): ResolvedSit
 
   const exact = settings.siteRules.find((rule) => rule.host.toLowerCase() === h);
   if (exact) {
-    return { enabled: settings.enabled && exact.enabled, direction: exact.direction };
+    return {
+      enabled: settings.enabled && exact.enabled,
+      direction: exact.direction,
+      selectorRules: exact.selectorRules,
+    };
   }
 
   const subdomainMatches = settings.siteRules
@@ -41,8 +46,12 @@ export function resolveSiteConfig(settings: Settings, host: string): ResolvedSit
 
   if (subdomainMatches.length > 0) {
     const best = subdomainMatches[0]!;
-    return { enabled: settings.enabled && best.enabled, direction: best.direction };
+    return {
+      enabled: settings.enabled && best.enabled,
+      direction: best.direction,
+      selectorRules: best.selectorRules,
+    };
   }
 
-  return { enabled: settings.enabled, direction: settings.defaultDirection };
+  return { enabled: settings.enabled, direction: settings.defaultDirection, selectorRules: [] };
 }

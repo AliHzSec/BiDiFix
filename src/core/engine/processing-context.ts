@@ -1,4 +1,4 @@
-import type { DirectionOverride } from "../../shared/types";
+import type { DirectionOverride, SelectorRule } from "../../shared/types";
 import type { EventLogger } from "../diagnostics/event-logger";
 import type { RestoreManager } from "../restoration/restore-manager";
 
@@ -18,6 +18,8 @@ export interface EngineConfig {
   maxElementsPerBatch: number;
   /** CSS selectors whose matching elements and subtrees are skipped. */
   excludedSelectors: string[];
+  /** Optional per-selector direction overrides for this host (spec §18). */
+  selectorRules: SelectorRule[];
 }
 
 /** Collaborators and configuration handed to the {@link ProcessingEngine}. */
