@@ -123,6 +123,11 @@ Implemented:
   (spec §12).
 - **Extension icons** — generated at build time (`npm run icons`) and bundled
   into both builds for the toolbar and extensions UI.
+- **Non-blocking, whole-page processing** — the DOM scan is a lazy generator and
+  the engine processes elements in time-sliced chunks driven by
+  `requestIdleCallback`, so even very large pages are processed in full without
+  ever blocking the main thread (the per-slice size is configurable). Mutations
+  are debounced and reduced to a minimal set of changed roots (spec §15, §23).
 - **Cross-browser builds** — Chrome and Firefox builds from one codebase,
   validated by `web-ext lint`, with GitHub Actions CI running typecheck, tests,
   both builds, and the lint on every push/PR.

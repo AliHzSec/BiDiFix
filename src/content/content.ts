@@ -70,23 +70,59 @@ function start(): void {
     restore,
   });
 
-  engine.processTree(document.documentElement);
-
   observer = new MutationManager(
     (roots) => {
-      if (!engine) return;
       for (const node of roots) {
-        if (node.nodeType === Node.ELEMENT_NODE) {
-          const element = node as Element;
-          engine.processTree(element);
-          observeShadowRoots(element); // web components may have appeared
-        }
+        if (node.nodeType === Node.ELEMENT_NODE) enqueueScan(node as Element);
       }
     },
     { debounceMs: settings.performance.debounceMs },
   );
   observer.observe(document.body ?? document.documentElement);
-  observeShadowRoots(document.documentElement);
+  enqueueScan(document.documentElement);
+}
+
+// --- Idle-scheduled, time-sliced scanning ------------------------------------
+// Process the page across requestIdleCallback slices so a large or busy page
+// never blocks the main thread. The engine yields after each slice; we keep
+// pumping while idle time remains and reschedule when it runs out.
+const scanQueue: Element[] = [];
+let activeSlices: Generator<number> | null = null;
+let pumpScheduled = false;
+
+function enqueueScan(root: Element): void {
+  scanQueue.push(root);
+  schedulePump();
+}
+
+function schedulePump(): void {
+  if (pumpScheduled) return;
+  pumpScheduled = true;
+  const ric = (globalThis as { requestIdleCallback?: typeof requestIdleCallback })
+    .requestIdleCallback;
+  if (typeof ric === "function") {
+    ric((deadline) => pump(deadline), { timeout: 1000 });
+  } else {
+    // Fallback (e.g. older engines): run on a macrotask with no time budget.
+    setTimeout(() => pump(null), 0);
+  }
+}
+
+function pump(deadline: IdleDeadline | null): void {
+  pumpScheduled = false;
+  const hasTime = (): boolean => deadline === null || deadline.timeRemaining() > 1;
+
+  while (hasTime()) {
+    if (!activeSlices) {
+      const root = scanQueue.shift();
+      if (!root || !engine) return; // queue drained
+      observeShadowRoots(root); // web components may have appeared
+      activeSlices = engine.processInChunks(root);
+    }
+    if (activeSlices.next().done) activeSlices = null;
+  }
+
+  if (activeSlices || scanQueue.length > 0) schedulePump(); // more work remains
 }
 
 /** Observe each open shadow root so dynamic web-component content is caught. */
@@ -101,6 +137,8 @@ function stop(): void {
   observer?.disconnect();
   observer = null;
   engine = null;
+  scanQueue.length = 0;
+  activeSlices = null; // abandon any in-flight slices; a restart re-scans
 }
 
 function restoreAll(): void {
@@ -132,7 +170,7 @@ platform.messaging.onMessage((message) => {
       return response;
     }
     case "REPROCESS": {
-      engine?.processTree(document.documentElement);
+      if (engine) enqueueScan(document.documentElement);
       return { ok: true };
     }
     case "RESTORE": {

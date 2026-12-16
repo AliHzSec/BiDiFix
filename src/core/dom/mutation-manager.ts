@@ -3,7 +3,7 @@ export interface MutationManagerOptions {
 }
 
 /** Drop nodes that are contained by another node in the set (redundant roots). */
-function dedupeRoots(nodes: Set<Node>): Node[] {
+export function dedupeRoots(nodes: Set<Node>): Node[] {
   const arr = Array.from(nodes);
   return arr.filter((node) => !arr.some((other) => other !== node && other.contains(node)));
 }
