@@ -151,13 +151,17 @@ function schedulePump(): void {
 function pump(deadline: IdleDeadline | null): void {
   pumpScheduled = false;
   const hasTime = (): boolean => deadline === null || deadline.timeRemaining() > 1;
+  // Bound each slice by the idle budget as well as the element cap: a slice
+  // stops as soon as the deadline runs low, so one text-heavy slice can never
+  // monopolize the main thread between input events.
+  const shouldYield = deadline === null ? undefined : () => deadline.timeRemaining() < 1;
 
   while (hasTime()) {
     if (!activeSlices) {
       const root = scanQueue.shift();
       if (!root || !engine) return; // queue drained
       observeShadowRoots(root); // web components may have appeared
-      activeSlices = engine.processInChunks(root);
+      activeSlices = engine.processInChunks(root, shouldYield ? { shouldYield } : undefined);
     }
     if (activeSlices.next().done) activeSlices = null;
   }
