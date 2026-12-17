@@ -81,6 +81,25 @@ minified artifacts.
 CI (GitHub Actions) runs typecheck, tests, both builds, and the Firefox lint on
 every push and pull request to `master`.
 
+### Automated releases
+
+Pushing a semantic-version tag (`v*`, e.g. `v1.1.2`) triggers the **Release**
+workflow (`.github/workflows/release.yml`): it verifies the tag matches the
+`package.json` version, runs the full quality gate (typecheck, tests,
+production build + packaging, Firefox lint), then creates a GitHub Release for
+the tag with auto-generated notes and uploads both ZIPs as assets. The tag and
+`package.json` must agree beforehand — land a release commit bumping them
+(same as the `chore(release)` commits), then tag it:
+
+```
+git tag -a v1.1.2 -m "BiDiFix 1.1.2"
+git push origin v1.1.2
+```
+
+Download the assets from the release page
+(`https://github.com/AliHzSec/BiDiFix/releases`); they are also attached to
+the release created for the tag.
+
 ### Load in Chrome
 
 1. `npm run build`
