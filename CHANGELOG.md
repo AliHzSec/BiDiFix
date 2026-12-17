@@ -5,6 +5,40 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+
+- **Typing lag on live sites** — re-scans of unchanged content no longer re-run
+  direction detection. Blocks, lists, and tables now fingerprint their text,
+  inherited direction, and own `dir`; a stable fingerprint skips detection
+  entirely (measured: re-scan of a 400-item region 17ms → 6ms), and the
+  fingerprint records the state after our own write so steady-state scans are
+  skipped altogether.
+- **Long main-thread slices** — scan slices are now bounded by the idle
+  deadline as well as the element cap, so one text-heavy slice can no longer
+  monopolize the thread between input events.
+- **Debounced flush stalls** — `dedupeRoots` went from O(n²) pairwise
+  `contains` scans to a single ancestor walk per node (measured: 1000
+  re-rendered siblings 103ms → 0.6ms).
+- **Site-side direction changes missed** — the engine's decision signatures now
+  include the element's own `dir`, so a site changing a `dir` we applied is
+  noticed on the next scan and the engine yields, even when the content is
+  unchanged.
+
+### Changed
+
+- The mutation debounce is now **trailing-edge with a max-wait cap**: scans run
+  once the page has been quiet for `debounceMs` (previously every `debounceMs`
+  throughout a typing session), with a flush forced by 4× `debounceMs` after
+  the first mutation of a burst so continuously-mutating pages still get
+  processed.
+- **Diagnostics are off by default** for new installs; the event buffer no
+  longer re-parses every timestamp on each event once full (size is trimmed on
+  add, age sweeps run lazily), and the engine skips building diagnostic event
+  objects entirely while disabled. Existing installs keep their stored
+  setting.
+
 ## [1.1.0] - 2026-12-16
 
 Completes the original specification: custom per-selector rules, a light theme,

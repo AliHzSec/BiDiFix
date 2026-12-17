@@ -27,6 +27,22 @@ interface DetectionSummary {
   ltr: number;
 }
 
+/**
+ * Everything that can invalidate a previously made direction decision for an
+ * element whose own text was the basis of that decision: the text itself, the
+ * base direction inherited from ancestors, and the element's own `dir` value
+ * (so a site-side change is noticed on the next scan even when the content is
+ * untouched — attributes are not mutation-observed, so nothing else would
+ * retrigger processing). While all three are unchanged, re-running direction
+ * detection cannot produce a different decision, so it is skipped entirely;
+ * this is what keeps re-scans of stable content cheap enough to run often.
+ */
+interface ContentKey {
+  text: string;
+  inherited: Direction | null;
+  ownDir: string | null;
+}
+
 const EMPTY_SUMMARY: DetectionSummary = { direction: "neutral", confidence: 0, rtl: 0, ltr: 0 };
 
 function describeElement(element: Element): string {
@@ -45,9 +61,11 @@ function round2(value: number): number {
  * Orchestrates detection and application across a DOM subtree.
  *
  * Each candidate is handled independently from its own text. A per-element
- * signature cache lets reprocessing (e.g. after a mutation) skip elements whose
- * direction-relevant content is unchanged, which prevents redundant work and
- * helps avoid mutation loops (spec §15, §23).
+ * content fingerprint lets reprocessing (e.g. after a mutation) skip direction
+ * detection entirely when the element's text, inherited direction, and own
+ * `dir` are unchanged — re-scans of stable content then cost only the text
+ * walk, which keeps mutation-driven scanning cheap enough to run often
+ * (spec §15, §23).
  */
 /** Validate a selector once so a bad user-supplied rule can't throw per call. */
 function keepValidSelectors(selectors: string[]): string[] {
@@ -64,9 +82,31 @@ function keepValidSelectors(selectors: string[]): string[] {
   });
 }
 
+/**
+ * Optional bounds for one lazy processing pass.
+ *
+ * A slice ends when either bound trips, so a pass can be limited both by
+ * candidate count (a hard cap that bounds per-slice work on huge pages) and by
+ * wall-clock time (so an input-event burst is never stalled behind one long
+ * slice on text-heavy regions).
+ */
+export interface ChunkOptions {
+  /** Upper bound on candidates handled per yielded slice. <= 0 means unbounded. */
+  chunkSize?: number;
+  /** Called after each candidate; return true to end the current slice early. */
+  shouldYield?: () => boolean;
+}
+
 export class ProcessingEngine {
   /** element -> signature of the last decision applied to it. */
   private readonly processed = new WeakMap<Element, string>();
+  /**
+   * element -> last content fingerprint for elements decided on their own
+   * text (blocks, lists, tables). An unchanged fingerprint short-circuits
+   * before direction detection runs, so steady-state re-scans pay only the
+   * text walk, not the per-character regex classification.
+   */
+  private readonly contentCache = new WeakMap<Element, ContentKey>();
   /**
    * List items whose text direction is governed by a resolved ancestor list,
    * so they inherit it instead of getting their own `dir` (which would split
@@ -98,17 +138,19 @@ export class ProcessingEngine {
   }
 
   /**
-   * Lazily process candidates under `root`, pausing after every `chunkSize`
-   * elements so a caller can yield to the browser (e.g. via requestIdleCallback)
-   * and keep the main thread responsive on large pages. Yields the number of
-   * elements handled in each slice. Unlike a hard cap, nothing is dropped: the
-   * whole tree is processed, just spread across slices (spec §15, §23).
+   * Lazily process candidates under `root`, pausing when a slice bound trips
+   * (candidate count or elapsed-time budget via `shouldYield`) so a caller can
+   * yield to the browser (e.g. via requestIdleCallback) and keep the main
+   * thread responsive on large pages. Yields the number of elements handled
+   * in each slice. Unlike a hard cap, nothing is dropped: the whole tree is
+   * processed, just spread across slices (spec §15, §23). A plain number is
+   * accepted as shorthand for `{ chunkSize }`.
    */
-  *processInChunks(
-    root: Element,
-    chunkSize: number = this.ctx.config.maxElementsPerBatch,
-  ): Generator<number> {
+  *processInChunks(root: Element, options: number | ChunkOptions = {}): Generator<number> {
+    const opts = typeof options === "number" ? { chunkSize: options } : options;
+    const chunkSize = opts.chunkSize ?? this.ctx.config.maxElementsPerBatch;
     const limit = chunkSize > 0 ? chunkSize : Number.POSITIVE_INFINITY;
+    const { shouldYield } = opts;
     // Custom selector rules win over detection, so apply them before scanning.
     this.applySelectorRules(root);
     const shouldSkip =
@@ -119,7 +161,11 @@ export class ProcessingEngine {
       includeShadow: this.ctx.config.includeShadowDom,
     })) {
       this.handleCandidate(candidate);
-      if (++inSlice >= limit) {
+      inSlice += 1;
+      // shouldYield is checked only after at least one candidate, so a
+      // starved deadline still makes progress instead of yielding empty
+      // slices forever.
+      if (inSlice >= limit || shouldYield?.() === true) {
         yield inSlice;
         inSlice = 0;
       }
@@ -188,7 +234,10 @@ export class ProcessingEngine {
     const policy = this.ctx.config.directionPolicy;
     const forced = policy === "rtl" || policy === "ltr";
     const target: AppliedDirection = forced ? policy : "auto";
-    const signature = `form|${target}`;
+    // ownDir is included so a site-side change of a `dir` we applied is
+    // noticed on the next scan (attributes are not mutation-observed) and
+    // reaches applyDirection's foreign-override check.
+    const signature = `form|${target}|${element.getAttribute("dir")}`;
 
     // Nothing to do if our fix is already in place and unchanged.
     if (this.processed.get(element) === signature && element.hasAttribute(APPLIED_ATTR)) {
@@ -198,6 +247,7 @@ export class ProcessingEngine {
 
     if (forced) {
       this.applyDirection(element, policy, "user-override", EMPTY_SUMMARY);
+      this.processed.set(element, this.formSignature(element, target));
       return;
     }
 
@@ -215,6 +265,13 @@ export class ProcessingEngine {
     }
 
     this.applyDirection(element, "auto", "form-auto-direction", EMPTY_SUMMARY);
+    // Record the post-apply dir so a steady-state re-scan sees a stable
+    // signature instead of reprocessing the field once more.
+    this.processed.set(element, this.formSignature(element, target));
+  }
+
+  private formSignature(element: Element, target: AppliedDirection): string {
+    return `form|${target}|${element.getAttribute("dir")}`;
   }
 
   private resolveContainer(itemTexts: string[]): ContainerResolution {
@@ -234,6 +291,32 @@ export class ProcessingEngine {
     };
   }
 
+  /** Read the element's current decision-relevant state. */
+  private readKey(element: Element, text: string): ContentKey {
+    return {
+      text,
+      inherited: getInheritedDirection(element),
+      ownDir: element.getAttribute("dir"),
+    };
+  }
+
+  /** True when both fingerprints exist and are identical in all three fields. */
+  private sameKey(a: ContentKey | undefined, b: ContentKey): boolean {
+    return (
+      a !== undefined && a.text === b.text && a.inherited === b.inherited && a.ownDir === b.ownDir
+    );
+  }
+
+  /**
+   * Record the element's fingerprint, re-reading `dir` so a direction we just
+   * applied is captured: the next scan must compare against the state our
+   * decision produced, not the pre-decision one, or every re-scan would look
+   * like a change and the skip would never fire.
+   */
+  private refreshKey(element: Element, text: string): void {
+    this.contentCache.set(element, this.readKey(element, text));
+  }
+
   /**
    * Resolve a list's direction from its items collectively and set it on the
    * list element so every marker sits on the same side. Items are then governed
@@ -241,10 +324,14 @@ export class ProcessingEngine {
    */
   private processList(element: Element): void {
     const items = Array.from(element.children).filter((child) => child.tagName === "LI");
-    const resolution = this.resolveContainer(items.map(collectOwnText));
+    const texts = items.map(collectOwnText);
+    const key = this.readKey(element, texts.join("\n"));
+    if (this.sameKey(this.contentCache.get(element), key)) return; // unchanged
+    const resolution = this.resolveContainer(texts);
     const summary = this.containerSummary(resolution);
     const policy = this.ctx.config.directionPolicy;
     const forced = policy === "rtl" || policy === "ltr";
+    this.contentCache.set(element, key);
 
     if (!forced && !resolution.decided) {
       // Genuinely mixed: leave the list undecided and let each item decide for
@@ -260,7 +347,14 @@ export class ProcessingEngine {
 
     for (const item of items) this.governed.add(item);
     const target = forced ? policy : (resolution.direction as Direction);
-    this.applyContainerDirection(element, target, forced ? "user-override" : undefined, summary);
+    this.applyContainerDirection(
+      element,
+      target,
+      forced ? "user-override" : undefined,
+      summary,
+      key.inherited,
+    );
+    this.refreshKey(element, key.text);
   }
 
   /**
@@ -272,10 +366,14 @@ export class ProcessingEngine {
     const cells = Array.from(element.querySelectorAll("th, td")).filter(
       (cell) => cell.closest("table") === element,
     );
-    const resolution = this.resolveContainer(cells.map(collectOwnText));
+    const texts = cells.map(collectOwnText);
+    const key = this.readKey(element, texts.join("\n"));
+    if (this.sameKey(this.contentCache.get(element), key)) return; // unchanged
+    const resolution = this.resolveContainer(texts);
     const summary = this.containerSummary(resolution);
     const policy = this.ctx.config.directionPolicy;
     const forced = policy === "rtl" || policy === "ltr";
+    this.contentCache.set(element, key);
 
     if (!forced && !resolution.decided) {
       const reason =
@@ -287,7 +385,14 @@ export class ProcessingEngine {
     }
 
     const target = forced ? policy : (resolution.direction as Direction);
-    this.applyContainerDirection(element, target, forced ? "user-override" : undefined, summary);
+    this.applyContainerDirection(
+      element,
+      target,
+      forced ? "user-override" : undefined,
+      summary,
+      key.inherited,
+    );
+    this.refreshKey(element, key.text);
   }
 
   private applyContainerDirection(
@@ -295,11 +400,12 @@ export class ProcessingEngine {
     target: Direction,
     forcedReason: "user-override" | undefined,
     summary: DetectionSummary,
+    inherited: Direction | null,
   ): void {
     const reason =
       forcedReason ?? (target === "rtl" ? "rtl-dominant-content" : "ltr-dominant-content");
-    const inherited = getInheritedDirection(element) ?? "ltr";
-    if (!forcedReason && target === inherited && !element.hasAttribute(APPLIED_ATTR)) {
+    const base = inherited ?? "ltr";
+    if (!forcedReason && target === base && !element.hasAttribute(APPLIED_ATTR)) {
       this.emit(
         element,
         summary,
@@ -332,6 +438,10 @@ export class ProcessingEngine {
     }
 
     const text = collectOwnText(element);
+    const key = this.readKey(element, text);
+    // Text, inherited direction, and own dir all stable — re-detection cannot
+    // reach a different decision, so skip it (the expensive part).
+    if (this.sameKey(this.contentCache.get(element), key)) return;
     const result = detectDirection(text, {
       overrideShare: this.ctx.config.overrideShare,
       minStrongChars: this.ctx.config.minStrongChars,
@@ -347,10 +457,16 @@ export class ProcessingEngine {
     const forced = policy === "rtl" || policy === "ltr";
     // The base direction the element already has via inheritance (or the HTML
     // default of LTR when nothing is declared on any ancestor).
-    const inherited = getInheritedDirection(element) ?? "ltr";
-    const signature = `${policy}|${result.direction}|${inherited}|${result.rtl}|${result.ltr}`;
+    const base = key.inherited ?? "ltr";
+    // ownDir is part of the signature so a site-side change of a `dir` we
+    // applied is noticed on the next scan (attributes are not observed, so
+    // nothing else re-triggers this element), reaching applyDirection's
+    // foreign-override check instead of being short-circuited here.
+    const signature = `${policy}|${result.direction}|${base}|${key.ownDir}|${result.rtl}|${result.ltr}`;
+    this.contentCache.set(element, key); // state this decision was based on
 
-    // Skip re-work if nothing direction-relevant changed and our fix is intact.
+    // The decision itself is unchanged (e.g. only punctuation was edited) and
+    // our fix is intact — keep the DOM untouched.
     if (this.processed.get(element) === signature && element.hasAttribute(APPLIED_ATTR)) {
       return;
     }
@@ -358,6 +474,7 @@ export class ProcessingEngine {
 
     if (forced) {
       this.applyDirection(element, policy, "user-override", summary);
+      this.refreshKey(element, text);
       return;
     }
     if (!result.decided) {
@@ -368,7 +485,7 @@ export class ProcessingEngine {
     const target = result.direction as Direction;
     // Don't add a redundant `dir` when the inherited/base direction already
     // matches — keep DOM manipulation minimal (spec §2.4).
-    if (target === inherited && !element.hasAttribute(APPLIED_ATTR)) {
+    if (target === base && !element.hasAttribute(APPLIED_ATTR)) {
       this.emit(
         element,
         summary,
@@ -380,6 +497,7 @@ export class ProcessingEngine {
       return;
     }
     this.applyDirection(element, target, result.reason, summary);
+    this.refreshKey(element, text);
   }
 
   private applyDirection(
@@ -416,6 +534,9 @@ export class ProcessingEngine {
     applied: AppliedDirection | null,
     previous: string | null = null,
   ): void {
+    // Diagnostics are optional; when disabled, skip building the event object
+    // altogether so steady-state scans allocate nothing.
+    if (!this.ctx.logger.enabled) return;
     const event: DiagnosticEvent = {
       timestamp: new Date().toISOString(),
       host: this.ctx.config.host,
@@ -433,6 +554,10 @@ export class ProcessingEngine {
   }
 
   private emitError(element: Element, error: unknown): void {
+    // Surface the underlying cause without aborting the batch (global rules:
+    // never silently swallow errors).
+    console.error("[BiDiFix] processing error on", describeElement(element), error);
+    if (!this.ctx.logger.enabled) return;
     const event: DiagnosticEvent = {
       timestamp: new Date().toISOString(),
       host: this.ctx.config.host,
@@ -447,8 +572,5 @@ export class ProcessingEngine {
       reason: "error",
     };
     this.ctx.logger.add(event);
-    // Surface the underlying cause without aborting the batch (global rules:
-    // never silently swallow errors).
-    console.error("[BiDiFix] processing error on", describeElement(element), error);
   }
 }

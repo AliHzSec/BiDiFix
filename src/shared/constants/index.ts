@@ -31,7 +31,10 @@ export const DEFAULT_SETTINGS: Settings = {
     visualDebug: false,
   },
   diagnostics: {
-    enabled: true,
+    // Off by default: diagnostics exist to debug direction decisions, and the
+    // per-element event traffic is the extension's main background cost during
+    // mutation-heavy typing on live sites. Nothing is lost by opting in later.
+    enabled: false,
     maxEvents: 5000,
     retentionDays: 7,
   },

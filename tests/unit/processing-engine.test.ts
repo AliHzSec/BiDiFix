@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { buildStats } from "../../src/core/diagnostics/diagnostic-engine";
 import { EventLogger } from "../../src/core/diagnostics/event-logger";
 import { ProcessingEngine } from "../../src/core/engine/processing-engine";
@@ -15,7 +15,9 @@ interface EngineOverrides {
 }
 
 function makeEngine(policy: DirectionOverride = "auto", overrides: EngineOverrides = {}) {
-  const logger = new EventLogger(DEFAULT_SETTINGS.diagnostics);
+  // Diagnostics default to off now; these tests assert on logged events, so
+  // enable them explicitly.
+  const logger = new EventLogger({ ...DEFAULT_SETTINGS.diagnostics, enabled: true });
   const restore = new RestoreManager();
   const engine = new ProcessingEngine({
     config: {
@@ -226,6 +228,89 @@ describe("ProcessingEngine", () => {
     const afterFirst = logger.getEvents().length;
     engine.processTree(document.body);
     expect(logger.getEvents().length).toBe(afterFirst);
+  });
+
+  it("does not re-apply dir on a re-scan of unchanged content", () => {
+    document.body.innerHTML = `<p id="a">این یک پاراگراف فارسی طولانی است.</p>`;
+    const { engine, restore } = makeEngine();
+    const applySpy = vi.spyOn(restore, "apply");
+    engine.processTree(document.body);
+    expect(applySpy).toHaveBeenCalledTimes(1);
+    engine.processTree(document.body);
+    engine.processTree(document.body);
+    expect(applySpy).toHaveBeenCalledTimes(1); // stable content, no re-apply
+  });
+
+  it("updates dir when the element's text changes", () => {
+    document.body.innerHTML = `<p id="a">این یک پاراگراف فارسی طولانی است.</p>`;
+    const { engine } = makeEngine();
+    engine.processTree(document.body);
+    const p = document.getElementById("a")!;
+    expect(p.getAttribute("dir")).toBe("rtl");
+    p.textContent = "This is now a completely english paragraph.";
+    engine.processTree(document.body);
+    expect(p.getAttribute("dir")).toBe("ltr");
+  });
+
+  it("keeps dir when only neutral characters are added (no re-apply)", () => {
+    document.body.innerHTML = `<p id="a">این یک پاراگراف فارسی طولانی است.</p>`;
+    const { engine, restore } = makeEngine();
+    const applySpy = vi.spyOn(restore, "apply");
+    engine.processTree(document.body);
+    const p = document.getElementById("a")!;
+    p.textContent = `${p.textContent}!!!`;
+    engine.processTree(document.body);
+    expect(applySpy).toHaveBeenCalledTimes(1); // decision unchanged
+    expect(p.getAttribute("dir")).toBe("rtl");
+  });
+
+  it("notices a site-side dir change even when content is unchanged", () => {
+    document.body.innerHTML = `<p id="a">این یک پاراگراف فارسی طولانی است</p>`;
+    const { engine } = makeEngine();
+    engine.processTree(document.body);
+    const p = document.getElementById("a")!;
+    p.setAttribute("dir", "ltr"); // site overrides; attributes are not observed
+    engine.processTree(document.body);
+    expect(p.getAttribute("dir")).toBe("ltr"); // site's value preserved
+    expect(p.hasAttribute("data-bidifix-applied")).toBe(false); // we yielded
+  });
+
+  it("re-resolves a list when its item texts change", () => {
+    document.body.innerHTML = `
+      <ul id="l">
+        <li>نصب و راه‌اندازی پروژه</li>
+        <li>پیکربندی سرویس مانیتورینگ</li>
+      </ul>`;
+    const { engine } = makeEngine();
+    engine.processTree(document.body);
+    expect(document.getElementById("l")!.getAttribute("dir")).toBe("rtl");
+    for (const li of Array.from(document.querySelectorAll("#l li"))) {
+      li.textContent = "Install and configure the service";
+    }
+    engine.processTree(document.body);
+    expect(document.getElementById("l")!.getAttribute("dir")).toBe("ltr");
+  });
+
+  it("yields slices early when the time budget runs out", () => {
+    const n = 10;
+    document.body.innerHTML = Array.from(
+      { length: n },
+      (_, i) => `<p id="p${i}">این یک پاراگراف فارسی شماره ${i} است</p>`,
+    ).join("");
+    const { engine } = makeEngine();
+
+    let calls = 0;
+    const slices = [
+      ...engine.processInChunks(document.body, {
+        chunkSize: n, // count bound alone would not slice
+        shouldYield: () => (calls += 1) % 3 === 0,
+      }),
+    ];
+
+    expect(slices).toEqual([3, 3, 3, 1]); // time bound trips first
+    for (let i = 0; i < n; i++) {
+      expect(document.getElementById(`p${i}`)!.getAttribute("dir")).toBe("rtl");
+    }
   });
 
   it("skips elements matching an excluded selector (and ignores invalid ones)", () => {

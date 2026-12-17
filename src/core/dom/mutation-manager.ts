@@ -2,11 +2,37 @@ export interface MutationManagerOptions {
   debounceMs: number;
 }
 
-/** Drop nodes that are contained by another node in the set (redundant roots). */
+/**
+ * Drop nodes that are contained by another node in the set (redundant roots).
+ * A node is redundant iff one of its strict ancestors is also in the set, so a
+ * single parentNode walk per node replaces the pairwise O(n²) `contains` scan;
+ * re-render bursts can add thousands of siblings, where the quadratic form
+ * stalled the debounced flush itself. Ancestor walks stop at shadow-root
+ * boundaries, matching `contains()` semantics (no boundary crossing).
+ */
 export function dedupeRoots(nodes: Set<Node>): Node[] {
-  const arr = Array.from(nodes);
-  return arr.filter((node) => !arr.some((other) => other !== node && other.contains(node)));
+  const out: Node[] = [];
+  for (const node of nodes) {
+    let current = node.parentNode;
+    let redundant = false;
+    while (current !== null) {
+      if (nodes.has(current)) {
+        redundant = true;
+        break;
+      }
+      current = current.parentNode;
+    }
+    if (!redundant) out.push(node);
+  }
+  return out;
 }
+
+/**
+ * Longest a mutation burst may be deferred before a flush is forced, as a
+ * multiple of debounceMs. Without a cap, a page mutating continuously (live
+ * counters, animations) could postpone fixes indefinitely.
+ */
+const MAX_WAIT_FACTOR = 4;
 
 /**
  * Batches DOM mutations and hands the callback a minimal set of changed roots.
@@ -22,6 +48,7 @@ export class MutationManager {
   private observed = new WeakSet<Node>();
   private readonly pending = new Set<Node>();
   private timer: ReturnType<typeof setTimeout> | null = null;
+  private pendingSince: number | null = null;
 
   constructor(
     private readonly onBatch: (roots: Node[]) => void,
@@ -60,13 +87,25 @@ export class MutationManager {
     if (this.pending.size > 0) this.schedule();
   }
 
+  /**
+   * Trailing-edge debounce: the timer restarts on every batch, so a scan runs
+   * once the page has been quiet for debounceMs instead of firing mid-typing
+   * (the leading-edge form re-scanned every debounceMs throughout a typing
+   * session). The delay shrinks as the burst ages so a flush still happens by
+   * MAX_WAIT_FACTOR × debounceMs after the first mutation of the burst.
+   */
   private schedule(): void {
-    if (this.timer !== null) return;
-    this.timer = setTimeout(() => this.flush(), this.options.debounceMs);
+    if (this.timer !== null) clearTimeout(this.timer);
+    if (this.pendingSince === null) this.pendingSince = Date.now();
+    const elapsed = Date.now() - this.pendingSince;
+    const maxWait = MAX_WAIT_FACTOR * this.options.debounceMs;
+    const delay = Math.min(this.options.debounceMs, Math.max(maxWait - elapsed, 0));
+    this.timer = setTimeout(() => this.flush(), delay);
   }
 
   private flush(): void {
     this.timer = null;
+    this.pendingSince = null;
     if (this.pending.size === 0) return;
     const roots = dedupeRoots(this.pending);
     this.pending.clear();
@@ -81,6 +120,7 @@ export class MutationManager {
       clearTimeout(this.timer);
       this.timer = null;
     }
+    this.pendingSince = null;
     this.pending.clear();
   }
 }

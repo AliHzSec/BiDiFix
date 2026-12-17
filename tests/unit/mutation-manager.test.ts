@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { MutationManager, dedupeRoots } from "../../src/core/dom/mutation-manager";
 
@@ -47,5 +47,48 @@ describe("MutationManager", () => {
     expect(batches[0]).toContain(container);
     expect(batches[0]).not.toContain(child); // redundant under the container
     mm.disconnect();
+  });
+
+  it("resets the debounce on further mutations (trailing edge)", async () => {
+    vi.useFakeTimers();
+    try {
+      const batches: Node[][] = [];
+      const mm = new MutationManager((roots) => batches.push(roots), { debounceMs: 10 });
+      mm.observe(document.body);
+
+      document.body.appendChild(document.createElement("div"));
+      await vi.advanceTimersByTimeAsync(0); // observer fires, flush due at t=10
+      await vi.advanceTimersByTimeAsync(9); // t=9: nothing yet
+      document.body.appendChild(document.createElement("p"));
+      await vi.advanceTimersByTimeAsync(0); // observer fires, flush re-armed at t=19
+      await vi.advanceTimersByTimeAsync(9); // t=18: a leading-edge debounce would have flushed at 10
+      expect(batches).toHaveLength(0);
+
+      await vi.advanceTimersByTimeAsync(1); // t=19
+      expect(batches).toHaveLength(1);
+      mm.disconnect();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("forces a flush after maxWait even under continuous mutations", async () => {
+    vi.useFakeTimers();
+    try {
+      const batches: Node[][] = [];
+      const mm = new MutationManager((roots) => batches.push(roots), { debounceMs: 10 });
+      mm.observe(document.body);
+
+      // A page that mutates every 5ms (half the debounce) must still see
+      // batches; without a maxWait cap a trailing debounce could starve.
+      for (let i = 0; i < 20; i++) {
+        document.body.appendChild(document.createElement("span"));
+        await vi.advanceTimersByTimeAsync(5);
+      }
+      expect(batches.length).toBeGreaterThan(0);
+      mm.disconnect();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
