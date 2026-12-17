@@ -5,7 +5,7 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [1.1.2] - 2026-12-17
 
 ### Fixed
 
@@ -129,5 +129,6 @@ Manifest V3 extensions for both Chrome (min 114) and Firefox (min 140).
 - **Release packaging** — `npm run package` builds minified artifacts and writes
   store-ready ZIPs to `dist/artifacts/`.
 
+[1.1.2]: https://github.com/AliHzSec/BiDiFix/releases/tag/v1.1.2
 [1.1.0]: https://github.com/AliHzSec/BiDiFix/releases/tag/v1.1.0
 [1.0.0]: https://github.com/AliHzSec/BiDiFix/releases/tag/v1.0.0
